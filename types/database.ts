@@ -34,29 +34,100 @@ export type Database = {
   }
   public: {
     Tables: {
-      items: {
+      board_versions: {
         Row: {
+          board_id: string
           created_at: string
-          data: Json
+          error: string | null
+          id: string
+          label: string
+          layout: Json
+          modifiers: string[]
+          n: number
+          op: string
+          parent_id: string | null
+          status: string
+        }
+        Insert: {
+          board_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          label: string
+          layout: Json
+          modifiers?: string[]
+          n: number
+          op: string
+          parent_id?: string | null
+          status?: string
+        }
+        Update: {
+          board_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          label?: string
+          layout?: Json
+          modifiers?: string[]
+          n?: number
+          op?: string
+          parent_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "board_versions_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "board_versions_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "board_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      boards: {
+        Row: {
+          coach_transcript: Json
+          created_at: string
+          display_name: string
+          head_version_id: string | null
           id: string
           title: string
           user_id: string
         }
         Insert: {
+          coach_transcript?: Json
           created_at?: string
-          data?: Json
+          display_name: string
+          head_version_id?: string | null
           id?: string
-          title: string
-          user_id?: string
+          title?: string
+          user_id: string
         }
         Update: {
+          coach_transcript?: Json
           created_at?: string
-          data?: Json
+          display_name?: string
+          head_version_id?: string | null
           id?: string
           title?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "boards_head_fk"
+            columns: ["head_version_id"]
+            isOneToOne: false
+            referencedRelation: "board_versions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

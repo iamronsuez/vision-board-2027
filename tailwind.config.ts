@@ -11,7 +11,19 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: ["var(--font-fraunces)", "Georgia", "serif"],
+      },
+      boxShadow: { card: "var(--shadow-card)" },
       colors: {
+        surface: { DEFAULT: "var(--surface)", raised: "var(--surface-raised)" },
+        ink: { DEFAULT: "var(--ink)", muted: "var(--ink-muted)" },
+        line: "var(--line)",
+        terracota: { DEFAULT: "var(--terracota)", soft: "var(--terracota-soft)", on: "var(--on-terracota)" },
+        mostaza: "var(--mostaza)",
+        cordillera: { DEFAULT: "var(--cordillera)", soft: "var(--cordillera-soft)" },
+        wall: { DEFAULT: "var(--wall)", on: "var(--on-wall)" },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {
@@ -54,6 +66,10 @@ export default {
         },
       },
       borderRadius: {
+        "vb-sm": "var(--radius-sm)",
+        "vb-md": "var(--radius-md)",
+        "vb-lg": "var(--radius-lg)",
+        pill: "var(--radius-pill)",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
