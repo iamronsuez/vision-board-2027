@@ -1,0 +1,3 @@
+# Tablero iterable
+
+El corazón del producto: cada pieza se itera sola. Collage de 4 piezas (imagen principal y detalle generadas, 2 fotos de Unsplash) en marco `radius-lg` con `shadow-card`. Cada pieza tiene su barra de acciones sobre un velo `wall` al 78%: Regenerar y Estilo en las generadas, Otra foto en las fotos, candado en todas; la pieza fijada invierte la barra a crema. Las piezas que cambiaron en la versión llevan anillo `mostaza` 3 s; la que se está generando muestra un shimmer solo en ella. Afirmación editable con el lápiz. Debajo: chips "Aplicar a todo", la última respuesta de Nova en burbuja `terracota-soft` y la barra "Pídele a Nova…".

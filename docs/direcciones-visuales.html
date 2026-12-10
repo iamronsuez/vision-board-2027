@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vision Board 2027 — 3 direcciones visuales</title>
+<meta name="claude:search" content="Tres direcciones visuales simplificadas para un vision board con varias ideas: galería minimal tipo Pinterest, corcho con polaroids y una idea a la vez en pantalla completa oscura. Cada una muestra un mockup de teléfono, qué se quita de la interfaz y una recomendación.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE directo, para decidir rápido
+   IDEA tres teléfonos lado a lado, cada uno una forma distinta de sentir el tablero
+   PICTURE los tres mockups son la página
+   COLOUR crema neutra de fondo; cada dirección trae su propia paleta
+   TYPE Inter para la interfaz, Fraunces y Caveat según dirección; LAYOUT tres columnas que se apilan en móvil */
+:root{color-scheme:light dark;--bg:light-dark(#F5F1EA,#151210);--ink:light-dark(#221A14,#F3ECE3);--mut:light-dark(#6B5747,#B8A796);--card:light-dark(#fff,#211C18);--line:light-dark(#E3D8CA,#38302A);--acc:light-dark(#B5462F,#E2765C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{max-width:1240px;margin:0 auto;padding:clamp(22px,3vw,44px) max(4vw,16px)}
+h1{font:600 clamp(26px,3.4vw,40px)/1.08 Fraunces,serif;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--mut);margin:0 0 22px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+.dir{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.dir.rec{outline:3px solid var(--acc);outline-offset:3px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--acc);color:#fff;margin-bottom:8px}
+.dir h2{font:600 22px/1.15 Fraunces,serif;margin:0 0 4px}.dir p{margin:0 0 12px;color:var(--mut);font-size:14px}
+.phone{width:100%;max-width:330px;margin:0 auto 14px;aspect-ratio:9/17.5;border-radius:34px;border:8px solid #1a1512;overflow:hidden;position:relative}
+.phone svg{display:block;width:100%;height:100%}
+ul.q{margin:0;padding-left:18px;font-size:14px}ul.q li{margin:3px 0}ul.q b{color:var(--ink)}
+/* A galería */
+.A{background:#FFFFFF;color:#221A14;padding:16px 12px;overflow:hidden}
+.A h3{font:600 22px/1.1 Fraunces,serif;margin:6px 4px 2px}.A .s{font-size:12px;color:#8A7766;margin:0 4px 12px}
+.A .m{columns:2;column-gap:8px}.A .it{break-inside:avoid;margin-bottom:8px;position:relative}
+.A .img{border-radius:16px;overflow:hidden}.A .cap{font:500 12.5px/1.25 Inter;margin:5px 4px 0;color:#221A14}
+.A .dots{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center;font-weight:700;font-size:14px;color:#221A14}
+.A .fab{position:absolute;left:12px;right:12px;bottom:14px;height:48px;border-radius:999px;background:#221A14;color:#fff;display:flex;align-items:center;gap:10px;padding:0 6px 0 18px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.A .fab span{flex:1;opacity:.8}.A .fab b{background:#E2765C;color:#221A14;border-radius:999px;padding:8px 14px;font-size:13px}
+/* B corcho */
+.B{background:#C9A57B;background-image:radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px);background-size:7px 7px;padding:16px 10px;overflow:hidden;color:#2A1E16}
+.B h3{font:600 34px/1 Caveat,cursive;margin:2px 6px 10px;color:#2A1E16}
+.B .pol{position:absolute;background:#FFFDF7;padding:7px 7px 30px;box-shadow:0 6px 14px rgba(0,0,0,.25);width:46%}
+.B .pol .img{aspect-ratio:1;overflow:hidden}
+.B .pol i{position:absolute;left:0;right:0;bottom:5px;text-align:center;font:600 17px/1 Caveat,cursive;font-style:normal;color:#2A1E16}
+.B .tape{position:absolute;top:-8px;left:35%;width:30%;height:16px;background:rgba(255,240,190,.75);transform:rotate(-4deg)}
+.B .bot{position:absolute;left:10px;right:10px;bottom:12px;background:#FFFDF7;border-radius:16px;padding:10px 12px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.B .bot b{display:block;font:600 20px/1 Caveat,cursive;margin-bottom:6px}.B .bot .r{display:flex;gap:6px}.B .bot .r span{flex:1;text-align:center;background:#F3E6D2;border-radius:999px;padding:6px 0;font-weight:600;font-size:12px}
+/* C una idea */
+.C{background:#0E0B09;color:#F6EDE2;position:relative}
+.C .bg{position:absolute;inset:0}.C .shade{position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,8,6,.92) 78%)}
+.C .top{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;opacity:.9}
+.C .bars{position:absolute;top:36px;left:16px;right:16px;display:flex;gap:4px}.C .bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}.C .bars i.on{background:#fff}
+.C .tx{position:absolute;left:18px;right:18px;bottom:96px}.C .tx small{font-weight:600;font-size:12px;letter-spacing:.04em;color:#F0BE4E}
+.C .tx h4{font:600 30px/1.08 Fraunces,serif;margin:6px 0 0;text-wrap:balance}
+.C .acts{position:absolute;left:18px;right:18px;bottom:24px;display:flex;gap:8px}
+.C .acts span{height:48px;border-radius:999px;display:grid;place-items:center;font-weight:600;font-size:14px;background:rgba(255,255,255,.14);flex:1}.C .acts span.p{background:#F6EDE2;color:#0E0B09;flex:1.6}
+.rec-box{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+.rec-box h2{font:600 24px/1.15 Fraunces,serif;margin:0 0 8px}.rec-box ol{margin:8px 0 0;padding-left:20px}.rec-box li{margin:5px 0}
+code{font:600 13px ui-monospace,monospace;background:rgba(127,127,127,.15);padding:1px 5px;border-radius:5px}
+
+.web{margin-top:30px}.web h2{font:600 26px/1.15 Fraunces,serif;margin:0 0 6px}
+.br{border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);background:#fff}
+.br .chrome{height:34px;background:#EEE8E0;display:flex;align-items:center;gap:6px;padding:0 12px}.br .chrome i{width:11px;height:11px;border-radius:50%;background:#D5C8B8}.br .chrome span{margin-left:12px;background:#fff;border-radius:8px;padding:3px 12px;font-size:12px;color:#8A7766;flex:0 1 340px}
+.D{display:grid;grid-template-columns:minmax(0,1fr) 300px;color:#221A14;background:#fff;height:620px}
+.D .main{padding:22px 26px;overflow:hidden}
+.D .hd{display:flex;align-items:flex-end;gap:12px;margin-bottom:16px}.D .hd h3{font:600 34px/1 Fraunces,serif;margin:0;flex:1}.D .hd small{display:block;font:500 13px Inter;color:#8A7766;margin-top:6px}
+.D .hb{height:36px;padding:0 14px;border-radius:999px;border:1px solid #E7DACB;font-size:13px;font-weight:600;display:grid;place-items:center}
+.D .m{columns:4;column-gap:12px}.D .it{break-inside:avoid;margin-bottom:12px;position:relative}.D .img{border-radius:16px;overflow:hidden}
+.D .it.sel .img{outline:3px solid #E2765C;outline-offset:2px}
+.D .cap{font:500 13px/1.3 Inter;margin:6px 4px 0}.D .ar{font:600 11px Inter;color:#8A7766;margin:0 4px}
+.D .dots{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;font-weight:700}
+.D .menu{position:absolute;right:8px;top:40px;background:#fff;border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.18);padding:6px;font-size:13px;width:150px;z-index:2}.D .menu div{padding:6px 10px;border-radius:8px}.D .menu div:first-child{background:#F6EEE6}
+.D .nova{border-left:1px solid #EFE6DB;background:#FBF8F4;display:flex;flex-direction:column;padding:18px}
+.D .nova h4{font:600 18px Fraunces,serif;margin:0 0 2px}.D .nova .sub{font-size:12px;color:#8A7766;margin-bottom:12px}
+.D .b{padding:10px 12px;border-radius:16px;font-size:13px;line-height:1.4;margin:6px 0;max-width:92%}.D .b.a{background:#F6DCD2;border-bottom-left-radius:4px}.D .b.u{background:#fff;border:1px solid #EFE6DB;margin-left:auto;border-bottom-right-radius:4px}
+.D .qs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.D .qs span{border:1px solid #E7DACB;border-radius:999px;padding:4px 10px;font-size:12px;background:#fff}
+.D .in{margin-top:auto;display:flex;gap:6px;background:#fff;border:1px solid #E7DACB;border-radius:999px;padding:5px 5px 5px 14px;font-size:13px;color:#8A7766;align-items:center}.D .in span{flex:1}.D .in b{background:#E2765C;color:#221A14;border-radius:999px;padding:7px 12px;font-size:12px}
+.minis{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}@media(max-width:800px){.minis{grid-template-columns:1fr}}
+.minis h3{font:600 17px Fraunces,serif;margin:0 0 8px}
+.MB{height:300px;position:relative;background:#C9A57B;background-image:radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px);background-size:7px 7px;overflow:hidden}
+.MB .pol{position:absolute;background:#FFFDF7;padding:5px 5px 18px;box-shadow:0 5px 12px rgba(0,0,0,.25);width:17%}.MB .pol div{aspect-ratio:1;overflow:hidden}
+.MB h4{position:absolute;left:18px;top:10px;margin:0;font:600 30px Caveat,cursive;color:#2A1E16}
+.MC{height:300px;position:relative;background:#0E0B09;color:#F6EDE2;display:grid;grid-template-columns:1.4fr 1fr}
+.MC .l{position:relative;overflow:hidden}.MC .r{padding:28px 24px;display:flex;flex-direction:column;justify-content:center}
+.MC small{color:#F0BE4E;font-weight:600;font-size:11px;letter-spacing:.04em}.MC h5{font:600 26px/1.1 Fraunces,serif;margin:6px 0 14px}.MC .t{display:flex;gap:6px}.MC .t i{width:44px;height:32px;border-radius:6px;overflow:hidden;opacity:.6}.MC .t i.on{opacity:1;outline:2px solid #F6EDE2}
+.MC .t svg,.MB svg{display:block;width:100%;height:100%}
+.MC .p{margin-top:16px;display:flex;gap:8px}.MC .p span{border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;background:rgba(255,255,255,.14)}.MC .p span:first-child{background:#F6EDE2;color:#0E0B09}
+@media(max-width:900px){.D{grid-template-columns:1fr;height:auto}.D .m{columns:2}.D .nova{min-height:260px}}
+</style></head><body><svg width="0" height="0" style="position:absolute"><filter id="wc"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></svg><div class="band">
+<h1>Tres formas más simples de ver tu 2027</h1>
+<p class="lede">Las tres conservan lo esencial (varias ideas, iterar con Nova, el muro en vivo) y esconden el resto. Lo que hoy está siempre a la vista (línea de tiempo, chips, barras por tarjeta) pasa a un menú o a una hoja que aparece al tocar.</p>
+<div class="grid">
+<section class="dir rec"><span class="tag">Recomendada</span><h2>1 · Galería</h2><p>Minimal, tipo Pinterest: fotos grandes en columnas, frase corta debajo y una sola barra para hablar con Nova.</p>
+<div class="phone A" id="pA"></div>
+<ul class="q"><li><b>Se queda:</b> mosaico, frase, barra de Nova.</li><li><b>Se va:</b> barras por tarjeta (un botón ⋯ al tocar), chips (los sugiere Nova), timeline (botón «Historial» en el menú).</li><li><b>Varias ideas:</b> mantener presionada una tarjeta para seleccionar.</li></ul></section>
+<section class="dir"><h2>2 · Corcho</h2><p>Un moodboard cálido: polaroids con cinta y letra manuscrita. Muy «vision board» y divertido para la sala.</p>
+<div class="phone B" id="pB"></div>
+<ul class="q"><li><b>Se queda:</b> polaroids, frase manuscrita.</li><li><b>Se va:</b> toda la botonera; al tocar una polaroid sube una hoja con 3 acciones.</li><li><b>Riesgo:</b> más CSS a mano (rotaciones, sombras) y peor en pantallas chicas.</li></ul></section>
+<section class="dir"><h2>3 · Una idea a la vez</h2><p>Editorial y oscuro, como historias: una idea a pantalla completa, deslizas para la siguiente.</p>
+<div class="phone C" id="pC"></div>
+<ul class="q"><li><b>Se queda:</b> una imagen, una frase, dos botones.</li><li><b>Se va:</b> el collage en la vista principal (pasa al muro y a «Ver todo»).</li><li><b>Riesgo:</b> se pierde la sensación de tablero completo.</li></ul></section>
+</div>
+<section class="web"><h2>En web (escritorio): la Galería</h2><p class="lede">Mismo lenguaje que en el teléfono, con más aire: 4 columnas, el ⋯ de cada idea abre un menú pequeño y Nova vive en un panel lateral fijo, con sugerencias rápidas en vez de chips sueltos. Aquí hay 2 ideas seleccionadas para iterarlas juntas.</p>
+<div class="br"><div class="chrome"><i></i><i></i><i></i><span>visionboard2027.vercel.app/board/ronald</span></div><div class="D" id="pD"></div></div>
+<div class="minis"><div><h3>Corcho en web (ideal para el muro del proyector)</h3><div class="br"><div class="MB" id="pE"></div></div></div><div><h3>Una idea a la vez en web</h3><div class="br"><div class="MC" id="pF"></div></div></div></div></section>
+<div class="rec-box"><h2>Mi recomendación: la Galería, con el muro en modo corcho</h2>
+<p style="color:var(--mut);margin:0">Es la que se entiende en un segundo, la más rápida de construir y la que mejor luce con fotos reales de Unsplash. El corcho queda como estilo del muro del proyector, que es donde más divierte. Cambios en el código, en pocos pasos:</p>
+<ol>
+<li><b>Tokens:</b> fondo <code>#FFFFFF</code>, texto <code>#221A14</code>, un solo acento <code>#E2765C</code> en la barra de Nova; Fraunces solo en el título, Inter en todo lo demás; radio 16 px; sin sombras en las tarjetas.</li>
+<li><b>Tablero:</b> CSS <code>columns: 2</code> (3 en escritorio) con <code>break-inside: avoid</code>; cada tarjeta es la imagen y una frase de una línea, más el botón ⋯ en la esquina.</li>
+<li><b>Menú ⋯</b> (hoja inferior): Otra imagen · Otra foto · Editar frase · Fijar · Quitar.</li>
+<li><b>Barra fija de Nova</b> abajo: «Pídele algo a Nova…». Los estilos (cálido, noche, acuarela) los sugiere Nova como respuestas rápidas.</li>
+<li><b>Selección múltiple:</b> mantener presionado activa casillas; la barra de Nova pasa a decir «Para 2 ideas…».</li>
+<li><b>Historial:</b> sale de la vista principal y va a un botón en el encabezado que abre la línea de tiempo en una hoja.</li>
+<li><b>Muro:</b> mismas tarjetas en estilo polaroid sobre corcho, una por persona, con su versión animada al llegar.</li>
+</ol></div>
+</div>
+<script>
+{
+const rnd=s=>{s=Math.sin(s*9301+49297)*233280;return s-Math.floor(s)};
+function pal(st){const night=st.includes("noche"),warm=st.includes("cálido");
+ if(night)return{s1:"#0E1A33",s2:"#3A2E5A",sun:"#F3E7C4",m1:"#2B3A55",m2:"#1A2438",m3:"#10172A",g:"#141B2B",fig:"#0A0E18",acc:"#F0BE4E",lt:"#F0BE4E"};
+ if(warm)return{s1:"#F6A65A",s2:"#FBD9A0",sun:"#FFF0C2",m1:"#C9775B",m2:"#9E4F3D",m3:"#6E3226",g:"#D88B54",fig:"#3A1D14",acc:"#B5462F",lt:"#FFF0C2"};
+ return{s1:"#F4B27A",s2:"#FBE3C8",sun:"#FFF4DA",m1:"#8FA9B0",m2:"#5E7F86",m3:"#2F5254",g:"#C9A27A",fig:"#2A1E16",acc:"#B5462F",lt:"#FFF4DA"}}
+const fig=(x,y,s,c,pose)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}" stroke="${c}" stroke-linecap="round" stroke-width="5">`+(pose=="run"?`<circle cx="0" cy="-58" r="7" stroke="none"/><path d="M0-50 L-3-22" stroke-width="7"/><path d="M-3-24 L-16-4 L-26-6M-3-24 L8-6 L4 10" fill="none"/><path d="M-1-46 L-15-34 L-8-26M-1-46 L13-38 L20-46" stroke-width="4" fill="none"/>`:`<circle cx="0" cy="-40" r="6" stroke="none"/><path d="M0-33 L0-8 M0-8 L-5 8 M0-8 L5 8" fill="none"/>`+(pose=="up"?`<path d="M0-30 L-10-46 M0-30 L10-46" stroke-width="4" fill="none"/>`:`<path d="M0-30 L-8-18 M0-30 L8-18" stroke-width="4" fill="none"/>`))+`</g>`;
+function scene(t,W,H){const st=t.style,p=pal(st),r=k=>rnd(t.seed*13+k),night=st.includes("noche"),mini=st.includes("mini"),m=t.motif;
+ let o=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g${t.id}-${W}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.s1}"/><stop offset="1" stop-color="${p.s2}"/></linearGradient></defs><g ${st.includes("acuarela")?'filter="url(#wc)"':''}><rect width="${W}" height="${H}" fill="url(#g${t.id}-${W})"/>`;
+ const sx=W*(.2+r(1)*.6),sy=H*(.22+r(2)*.18),sr=Math.min(W,H)*(.08+r(3)*.06);
+ if(!["libro","casa"].includes(m))o+=`<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${p.sun}"/>`;
+ if(night)for(let i=0;i<16;i++)o+=`<circle cx="${r(10+i)*W}" cy="${r(40+i)*H*.45}" r="${.8+r(70+i)*1.3}" fill="#F6EDE2"/>`;
+ const mtn=(mini?[p.m2]:[p.m1,p.m2,p.m3]);
+ if(!["ciudad","libro"].includes(m))mtn.forEach((c,li)=>{const base=H*(.58+li*.09);let d=`M0 ${H} L0 ${base}`;const n=4+li*2;for(let i=0;i<=n;i++){const x=W*i/n,y=base-H*(.1+r(100+li*20+i)*.2)/(li+1)*1.6;d+=` L${x-W/n/2} ${y} L${x} ${base-H*.03*r(i+li)}`}o+=`<path d="${d} L${W} ${H}Z" fill="${c}"/>`});
+ o+=`<rect y="${H*.84}" width="${W}" height="${H*.16}" fill="${p.g}"/>`;const S=H/170;
+ if(m=="maraton"){o+=`<path d="M${W*.64} ${H*.86}V${H*.52}H${W*.9}V${H*.86}" stroke="${p.acc}" stroke-width="${W*.012}" fill="none"/><rect x="${W*.64}" y="${H*.5}" width="${W*.26}" height="${H*.06}" fill="${p.acc}"/>`+fig(W*(.3+r(5)*.12),H*.88,S,p.fig,"run")}
+ if(m=="viaje"){o+=`<path d="M${W*.5} ${H*.86}L${W*.62} ${H*.66}L${W*.74} ${H*.86}Z" fill="${p.acc}"/><path d="M${W*.62} ${H*.66}V${H*.86}" stroke="${p.lt}" stroke-width="2"/>`+fig(W*.3,H*.88,S*.9,p.fig,"up")+fig(W*.38,H*.88,S*.6,p.fig,"up")}
+ if(m=="ciudad"){for(let i=0;i<10;i++){const w=W*.085,h=H*(.2+r(200+i)*.38);o+=`<rect x="${i*W*.1}" y="${H*.84-h}" width="${w}" height="${h}" fill="${i%3?p.m3:p.m2}"/>`;for(let j=0;j<4;j++)if(r(300+i*7+j)>.4)o+=`<rect x="${i*W*.1+w*.35}" y="${H*.84-h+H*.04+j*H*.06}" width="${w*.18}" height="${H*.025}" fill="${night?"#F0BE4E":p.lt}"/>`}o+=`<rect x="${W*.35}" y="${H*.7}" width="${W*.3}" height="${H*.12}" rx="4" fill="${p.acc}"/><text x="${W*.5}" y="${H*.785}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="${H*.06}" fill="#fff">MI STARTUP</text>`}
+ if(m=="familia"){o+=fig(W*.3,H*.9,S*1.1,p.fig,"up")+fig(W*.5,H*.9,S*.7,p.fig,"up")+fig(W*.68,H*.9,S*1.15,p.fig,"down")+`<path d="M${W*.5} ${H*.28}c-${W*.04}-${H*.08}-${W*.12}-${H*.02}-${W*.06} ${H*.08}l${W*.06} ${H*.06}l${W*.06}-${H*.06}c${W*.06}-${H*.1}-${W*.02}-${H*.16}-${W*.06}-${H*.08}z" fill="${p.acc}"/>`}
+ if(m=="libro"){o+=`<rect width="${W}" height="${H*.84}" fill="${p.m1}" opacity=".5"/>`;for(let i=0;i<8;i++)o+=`<rect x="${W*.08+i*W*.07}" y="${H*(.2+r(400+i)*.12)}" width="${W*.055}" height="${H*.64}" fill="${[p.acc,p.m3,p.m2,"#E0A526"][i%4]}"/>`;o+=`<path d="M${W*.62} ${H*.8}q${W*.08}-${H*.08} ${W*.16} 0q${W*.08}-${H*.08} ${W*.16} 0v-${H*.3}q-${W*.08}-${H*.08}-${W*.16} 0q-${W*.08}-${H*.08}-${W*.16} 0z" fill="#F6EDE2" stroke="${p.fig}" stroke-width="2"/>`}
+ if(m=="casa"){o+=`<path d="M${W*.3} ${H*.86}V${H*.55}L${W*.5} ${H*.38}L${W*.7} ${H*.55}V${H*.86}Z" fill="${p.acc}"/><rect x="${W*.45}" y="${H*.68}" width="${W*.1}" height="${H*.18}" fill="${p.fig}"/><rect x="${W*.34}" y="${H*.6}" width="${W*.08}" height="${H*.08}" fill="${night?"#F0BE4E":p.lt}"/><rect x="${W*.58}" y="${H*.6}" width="${W*.08}" height="${H*.08}" fill="${night?"#F0BE4E":p.lt}"/><circle cx="${W*.82}" cy="${H*.7}" r="${H*.1}" fill="${p.m3}"/>`}
+ if(m=="musica"){o+=`<g transform="translate(${W*.5} ${H*.55}) rotate(-12)"><ellipse cx="0" cy="${H*.1}" rx="${W*.12}" ry="${H*.17}" fill="${p.acc}"/><ellipse cx="0" cy="-${H*.08}" rx="${W*.09}" ry="${H*.12}" fill="${p.acc}"/><rect x="-3" y="-${H*.42}" width="6" height="${H*.4}" fill="${p.fig}"/><path d="M-${W*.2} ${H*.02}L${W*.2} -${H*.08}" stroke="${p.fig}" stroke-width="3"/></g>`}
+ if(m=="ahorro"){for(let i=0;i<5;i++)o+=`<rect x="${W*.3}" y="${H*.8-i*H*.07}" width="${W*.16}" height="${H*.06}" rx="${H*.03}" fill="#E0A526" stroke="#9A6B10" stroke-width="2"/>`;for(let i=0;i<3;i++)o+=`<rect x="${W*.54}" y="${H*.8-i*H*.07}" width="${W*.16}" height="${H*.06}" rx="${H*.03}" fill="#E0A526" stroke="#9A6B10" stroke-width="2"/>`;o+=`<path d="M${W*.25} ${H*.4}L${W*.45} ${H*.3}L${W*.6} ${H*.36}L${W*.78} ${H*.2}" stroke="${p.acc}" stroke-width="${H*.025}" fill="none" stroke-linecap="round"/>`}
+ o+=`</g>`;if(st.includes("cine"))o+=`<rect width="${W}" height="${H*.1}" fill="#000"/><rect y="${H*.9}" width="${W}" height="${H*.1}" fill="#000"/>`;
+ return o+`</svg>`}
+
+const mk=(m,seed,st)=>({id:m+seed,motif:m,seed,style:st||[]});
+const ideas=[["maraton","Corro mi primera maratón"],["viaje","Recorro la Patagonia con mi hija"],["ciudad","Lanzo mi startup"],["familia","Domingos en familia"],["casa","Una casa con patio"],["musica","Toco cello"]];
+const H=[260,180,220,170,200,190];
+document.getElementById("pA").innerHTML=`<h3>Mi 2027</h3><p class="s">6 ideas · v4</p><div class="m">`+ideas.map((x,i)=>`<div class="it"><div class="img" style="height:${H[i]/1.6}px">${scene(mk(x[0],i*11+3),200,H[i])}</div><span class="dots">⋯</span><p class="cap">${x[1]}</p></div>`).join('')+`</div><div class="fab"><span>Pídele algo a Nova…</span><b>Enviar</b></div>`;
+const pos=[[4,60,-4],[50,52,3],[6,215,2],[48,205,-3],[10,370,-2]];
+document.getElementById("pB").innerHTML=`<h3>Mi 2027 ✦</h3>`+pos.map((p,i)=>`<div class="pol" style="left:${p[0]}%;top:${p[1]}px;transform:rotate(${p[2]}deg)"><span class="tape"></span><div class="img">${scene(mk(ideas[i][0],i*7+5,["cálido"]),160,160)}</div><i>${ideas[i][1].split(" ").slice(0,3).join(" ")}</i></div>`).join('')+`<div class="bot"><b>Recorro la Patagonia…</b><div class="r"><span>Otra imagen</span><span>Estilo</span><span>Fijar</span></div></div>`;
+document.getElementById("pC").innerHTML=`<div class="bg">${scene(mk("viaje",21,["noche"]),330,640)}</div><div class="shade"></div><div class="top"><span>Mi 2027</span><span>2 / 6</span></div><div class="bars">${[0,1,2,3,4,5].map(i=>`<i class="${i<2?'on':''}"></i>`).join('')}</div><div class="tx"><small>VIAJES</small><h4>Recorro la Patagonia con mi hija</h4></div><div class="acts"><span class="p">✦ Otra versión</span><span>Nova</span><span>⋯</span></div>`;
+const ideas8=[["maraton","Corro mi primera maratón","Salud"],["viaje","Recorro la Patagonia con mi hija","Viajes"],["ciudad","Lanzo mi startup desde Santiago","Carrera"],["familia","Domingos en familia","Amor y familia"],["casa","Me mudo a una casa con patio","Hogar"],["musica","Toco cello en una orquesta","Creatividad"],["libro","Leo 24 libros","Aprendizaje"],["ahorro","Ahorro para mi año sabático","Finanzas"]];
+const H8=[300,220,260,200,240,210,230,190];
+document.getElementById("pD").innerHTML=`<div class="main"><div class="hd"><div style="flex:1"><h3>Mi 2027</h3><small>8 ideas · v6 · 2 seleccionadas</small></div><span class="hb">Historial</span><span class="hb">Ver en el muro</span></div><div class="m">`+ideas8.map((x,i)=>`<div class="it${i==1||i==2?' sel':''}"><div class="img" style="height:${H8[i]*.62}px">${scene(mk(x[0],i*9+2,i==1||i==2?["noche"]:[]),220,H8[i])}</div><span class="dots">⋯</span>${i==0?'<div class="menu"><div>Otra imagen</div><div>Otra foto</div><div>Editar frase</div><div>Fijar</div><div>Quitar</div></div>':''}<p class="ar">${x[2]}</p><p class="cap">${x[1]}</p></div>`).join('')+`</div></div>
+<div class="nova"><h4>Nova ✦</h4><div class="sub">Iterando 2 ideas: Viajes y Carrera</div><div class="b u">ponlas de noche</div><div class="b a">¡Listo! Las llevé a la noche. ¿Probamos algo más?</div><div class="qs"><span>Más cálido</span><span>Acuarela</span><span>Otra foto</span><span>Frase más corta</span></div><div class="in"><span>Pídele algo a Nova…</span><b>Enviar</b></div></div>`;
+const pp=[[4,22,-4],[22,40,3],[40,18,-2],[58,38,4],[76,20,-3],[12,150,2],[31,160,-3],[50,148,3],[68,162,-2],[85,150,4]];
+document.getElementById("pE").innerHTML=`<h4>Santiago sueña 2027 ✦</h4>`+pp.map((p,i)=>`<div class="pol" style="left:${p[0]}%;top:${p[1]+26}px;transform:rotate(${p[2]}deg)"><div>${scene(mk(ideas8[i%8][0],i*5+1,["cálido"]),90,90)}</div></div>`).join('');
+document.getElementById("pF").innerHTML=`<div class="l">${scene(mk("viaje",21,["noche"]),420,300)}</div><div class="r"><small>VIAJES · 2 / 8</small><h5>Recorro la Patagonia con mi hija</h5><div class="t">${ideas8.slice(0,5).map((x,i)=>`<i class="${i==1?'on':''}">${scene(mk(x[0],i*3,[]),44,32)}</i>`).join('')}</div><div class="p"><span>✦ Otra versión</span><span>Nova</span><span>⋯</span></div></div>`;
+
+}
+</script></body></html>

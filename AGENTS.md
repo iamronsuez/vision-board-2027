@@ -26,3 +26,13 @@ Read `HACKATHON.md` first. Speed over polish, but keep the build green.
 - UI: shadcn/ui components in `components/ui`, Tailwind. Add more with `pnpm dlx shadcn@latest add <component>`.
 - Local Supabase uses ports 563xx (API 56321, DB 56322, Studio 56323) to avoid clashing with other local projects. Never change them back to 543xx.
 - Verify before calling work done: `pnpm typecheck && pnpm lint`.
+
+## Product docs (`docs/`)
+
+Vision board con la asistente Nova. Antes de construir UI o backend, lee:
+
+- `docs/vision-board-spec-galeria.md`: spec vigente (dirección visual «Galería»). `docs/vision-board-spec.md` es la versión anterior.
+- `docs/design-system-galeria/`: tokens (`tokens.json`), README y componentes con preview (GalleryBoard, NovaChat, VersionTimeline, CompareView, ModifierChips, WallScreen). `docs/design-system/` es la versión anterior.
+- `docs/prototipo-galeria.html`: prototipo clicable de referencia (ábrelo en el navegador). `docs/prototipo.html` es el anterior.
+- `docs/arquitectura.html`: arquitectura y flujo (Supabase, Edge Functions `coach` e `iterate`, Realtime, FLUX, Unsplash, Claude).
+- `docs/direcciones-visuales.html`: direcciones visuales evaluadas.

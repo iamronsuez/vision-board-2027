@@ -1,0 +1,40 @@
+<!-- @dsCard group="Pantallas" height=640 -->
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Tablero iterable</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><style>html,body{margin:0}body{background:var(--surface,#FBF6EE);color:var(--ink,#2A1E16);font-family:"Inter",system-ui,sans-serif;font-size:16px;line-height:24px}
+.disp{font-family:"Fraunces",Georgia,serif}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#E7DACB);background:var(--surface-raised,#fff);color:var(--ink,#2A1E16);font:500 14px/20px "Inter",sans-serif;cursor:pointer}
+.chip.on{background:var(--terracota-soft,#F6DCD2);border-color:var(--terracota,#B5462F);color:var(--ink,#2A1E16)}
+.btn{height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--terracota,#B5462F);color:var(--on-terracota,#fff);font:600 14px/20px "Inter",sans-serif}
+.btn:focus-visible,.chip:focus-visible{outline:2px solid var(--terracota,#B5462F);outline-offset:2px}
+.t1{background:var(--terracota,#B5462F)}.t2{background:var(--mostaza,#E0A526)}.t3{background:var(--cordillera,#1F5C5B)}.t4{background:var(--terracota-soft,#F6DCD2)}.t5{background:var(--cordillera-soft,#D6EAE8)}
+
+.wrap{max-width:460px;margin:0 auto;padding:20px}
+.aff{display:flex;align-items:flex-start;gap:8px;margin:0 0 4px}.aff p{font:500 28px/34px "Fraunces",serif;margin:0;flex:1}
+.ib{width:32px;height:32px;border-radius:999px;border:1px solid var(--line,#E7DACB);background:var(--surface-raised,#fff);color:var(--ink,#2A1E16);display:inline-grid;place-items:center;cursor:pointer}
+.ib.on{background:var(--ink,#2A1E16);color:var(--surface,#FBF6EE);border-color:var(--ink,#2A1E16)}
+.goal{color:var(--ink-muted,#6B5747);font-size:13px;margin:0 0 14px}.goal b{color:var(--ink,#2A1E16);font-weight:600}
+.frame{background:var(--surface-raised,#fff);border-radius:22px;padding:10px;box-shadow:0 1px 2px rgba(42,30,22,.08),0 8px 24px rgba(42,30,22,.08);display:grid;grid-template-columns:1.6fr 1fr;grid-template-rows:118px 118px;gap:8px}
+.tile{border-radius:14px;position:relative}.hero{grid-row:1/3}
+.tile.chg{outline:3px solid var(--mostaza,#E0A526);outline-offset:2px}
+.tile.gen::after{content:"";position:absolute;inset:0;border-radius:14px;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%)}
+.bar{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
+.tb{height:28px;padding:0 10px;border-radius:999px;border:0;background:rgba(22,17,13,.78);color:#F6EDE2;font:500 12px/16px "Inter";display:inline-flex;align-items:center;gap:5px}
+.tb.lk{background:#F6EDE2;color:#16110D}
+.tag{position:absolute;right:8px;top:8px;background:rgba(22,17,13,.78);color:#F6EDE2;font:500 11px/14px "Inter";padding:3px 8px;border-radius:999px}
+.cred{font-size:12px;line-height:16px;color:var(--ink-muted,#6B5747);margin:8px 2px 14px}
+.lbl{font:600 12px/16px "Inter";color:var(--ink-muted,#6B5747);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.say{background:var(--terracota-soft,#F6DCD2);border-radius:22px 22px 22px 6px;padding:10px 14px;font-size:14px;line-height:20px;margin-bottom:8px}
+.ask{display:flex;gap:8px}.ask input{flex:1;height:40px;border-radius:14px;border:1px solid var(--line,#E7DACB);background:var(--surface-raised,#fff);color:var(--ink,#2A1E16);padding:0 14px;font:inherit}</style></head><body><div class="wrap">
+<div class="aff"><p>Cruzo la meta de mi primera maratón al amanecer</p><button class="ib" aria-label="Editar afirmación"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 13l1-3.5L10.5 3 13 5.5 6.5 12z"/></svg></button></div>
+<p class="goal"><b>v5</b> · Nova: "más amanecer y con mi familia" · Ronald</p>
+<div class="frame">
+<div class="tile hero t1 chg"><span class="tag">Generada · cambió</span><div class="bar"><button class="tb"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg> Regenerar</button><button class="tb">Estilo</button><button class="tb"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></button></div></div>
+<div class="tile t2"><span class="tag">Fijada</span><div class="bar"><button class="tb lk"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg> Fijada</button></div></div>
+<div class="tile t3 gen"><span class="tag">Buscando…</span><div class="bar"><button class="tb"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h9l-2.5-2.5M13 11H4l2.5 2.5"/></svg> Otra foto</button><button class="tb"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></button></div></div>
+</div>
+<p class="cred">Fotos de Unsplash · Imágenes generadas con FLUX · anillo mostaza = cambió en esta versión</p>
+<p class="lbl">Aplicar a todo</p>
+<div class="chips"><button class="chip on">Más cálido</button><button class="chip">Acuarela</button><button class="chip">Cinematográfico</button><button class="chip">Nocturno</button></div>
+<div class="say">¡Hecho! Puse el amanecer y a tu familia en la meta; la foto que fijaste sigue igual.</div>
+<div class="ask"><input placeholder="Pídele a Nova…"><button class="btn">Iterar</button></div></div></body></html>
