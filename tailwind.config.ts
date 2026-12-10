@@ -21,7 +21,12 @@ export default {
         bg: "var(--bg)",
         "surface-soft": "var(--surface-soft)",
         chip: "var(--chip)",
-        accent: { DEFAULT: "var(--accent)", soft: "var(--accent-soft)", on: "var(--on-accent)" },
+        accent: {
+          DEFAULT: "var(--accent)",
+          soft: "var(--accent-soft)",
+          on: "var(--on-accent)",
+          foreground: "var(--ink)",
+        },
         cork: "var(--cork)",
         polaroid: "var(--polaroid)",
         surface: { DEFAULT: "var(--surface)", raised: "var(--surface-raised)" },
@@ -52,10 +57,6 @@ export default {
         muted: {
           DEFAULT: "hsl(var(--muted))",
           foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
