@@ -67,20 +67,24 @@
   }
 }
 
-/* Vision Board 2027 design tokens — docs/vision-board-spec.md §12 */
+/* Vision Board 2027 — dirección «Galería» (docs/vision-board-spec-galeria.md §12) */
 :root{
-  --surface:#FBF6EE; --surface-raised:#FFFFFF; --ink:#2A1E16; --ink-muted:#6B5747; --line:#E7DACB;
-  --terracota:#B5462F; --on-terracota:#FFFFFF; --terracota-soft:#F6DCD2;
-  --mostaza:#E0A526; --cordillera:#1F5C5B; --cordillera-soft:#D6EAE8;
-  --wall:#16110D; --on-wall:#F6EDE2;
-  --radius-sm:6px; --radius-md:14px; --radius-lg:22px; --radius-pill:999px;
-  --shadow-card:0 1px 2px rgba(42,30,22,.08),0 8px 24px rgba(42,30,22,.08);
+  --bg:#FFFFFF; --surface-soft:#FAF7F4; --chip:#F1ECE7; --ink:#221A14; --ink-muted:#7A6E66; --line:#EFEAE5;
+  --accent:#E2765C; --on-accent:#FFFFFF; --accent-soft:#FCEDE8;
+  --cork:#B98A5E; --polaroid:#FFFFFF;
+  --radius-card:16px; --radius-panel:20px; --radius-pill:999px;
 }
-@media (prefers-color-scheme:dark){:root{
-  --surface:#1C1612; --surface-raised:#28201A; --ink:#F6EDE2; --ink-muted:#C2AE9C; --line:#3D3128;
-  --terracota:#E2765C; --on-terracota:#1C1612; --terracota-soft:#4A2A21;
-  --mostaza:#F0BE4E; --cordillera:#7FC4C0; --cordillera-soft:#183C3B;
-}}
-body{ background:var(--surface); color:var(--ink); font-size:16px; line-height:24px; }
+@media (prefers-color-scheme:dark){:root{--bg:#141110;--surface-soft:#1E1A17;--chip:#2E2824;--ink:#F4EEE8;--ink-muted:#B5A99F;--line:#2E2824;--accent-soft:#3A2520}}
+
+/* Legacy aliases (previous direction) so not-yet-migrated components keep rendering in the new palette. */
+:root{
+  --surface:var(--bg); --surface-raised:var(--bg);
+  --terracota:var(--accent); --on-terracota:var(--on-accent); --terracota-soft:var(--accent-soft);
+  --mostaza:var(--accent); --cordillera:var(--ink); --cordillera-soft:var(--chip);
+  --wall:#16110D; --on-wall:#F6EDE2;
+  --radius-sm:8px; --radius-md:var(--radius-card); --radius-lg:var(--radius-panel);
+  --shadow-card:none;
+}
+body{ background:var(--bg); color:var(--ink); font-size:16px; line-height:24px; }
 @keyframes vb-shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 .vb-shimmer{background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.35) 50%,transparent 100%);background-size:200% 100%;animation:vb-shimmer 1.4s linear infinite}
