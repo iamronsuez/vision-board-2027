@@ -1,0 +1,41 @@
+"use client";
+import { createClient } from "@/lib/supabase/client";
+import { ensureSession, iterate } from "@/lib/functions";
+import type { IdeaSeed } from "@/lib/board";
+import type { Json } from "@/types/database";
+
+/**
+ * Creates the board row and kicks off `iterate{op:"create"}`.
+ * Returns the board id as soon as the row exists; generation continues in the
+ * background and the board page follows it via Realtime.
+ */
+export async function createBoard(input: {
+  displayName: string;
+  ideas: IdeaSeed[];
+  transcript?: { role: "user" | "assistant"; content: string }[];
+}): Promise<{ boardId: string; done: Promise<unknown> }> {
+  const userId = await ensureSession();
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("boards")
+    .insert({
+      user_id: userId,
+      display_name: input.displayName.trim().slice(0, 40),
+      coach_transcript: (input.transcript ?? []) as unknown as Json,
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "No se pudo crear el tablero");
+
+  const done = iterate({
+    board_id: data.id,
+    from_version_id: null,
+    op: "create",
+    idea_ids: [],
+    args: { ideas: input.ideas },
+  }).catch((e) => {
+    console.error("iterate create failed", e);
+    return null;
+  });
+  return { boardId: data.id, done };
+}

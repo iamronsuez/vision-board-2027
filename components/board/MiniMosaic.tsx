@@ -1,0 +1,36 @@
+import type { Idea } from "@/lib/board";
+
+const FALLBACK = ["bg-terracota", "bg-mostaza", "bg-cordillera", "bg-terracota-soft"];
+
+/** Tiny mosaic of a version (first idea big, up to 3 more) — timeline + compare thumbnails. */
+export function MiniMosaic({
+  ideas,
+  size = 44,
+  highlight,
+}: {
+  ideas: Idea[];
+  size?: number;
+  highlight?: Set<string>;
+}) {
+  const cells = ideas.slice(0, 4);
+  return (
+    <div
+      className="grid shrink-0 gap-[2px] overflow-hidden rounded-vb-sm bg-line"
+      style={{ width: size, height: size, gridTemplateColumns: "2fr 1fr", gridTemplateRows: "1fr 1fr 1fr" }}
+    >
+      {cells.map((idea, i) => (
+        <div
+          key={idea.idea_id}
+          className={`relative ${FALLBACK[i % 4]} ${i === 0 ? "row-span-3" : ""} ${
+            highlight?.has(idea.idea_id) ? "ring-2 ring-inset ring-mostaza" : ""
+          }`}
+        >
+          {idea.image?.url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={idea.image.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
