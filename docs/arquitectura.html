@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vision Board 2027 — arquitectura y flujo</title>
+<meta name="claude:search" content="Diagrama de arquitectura y flujo de punta a punta de una app de vision board iterable: teléfono, Next.js en Vercel, Supabase (Auth, Edge Functions, Postgres, Storage, Realtime) y APIs externas de Claude, FLUX y Unsplash. Incluye un diagrama de secuencia de una iteración y paneles clicables con el detalle de cada componente. Estilo oscuro técnico tipo Archify.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE técnico y claro, como una hoja de arquitectura
+   IDEA un plano del sistema: cada caja es un componente clicable, cada flecha un paso numerado
+   PICTURE el diagrama de arquitectura arriba, la secuencia de una iteración debajo
+   COLOUR fondo grafito; categorías: cliente terracota, Supabase verde cordillera, IA/externos mostaza
+   TYPE Inter para todo, JetBrains Mono para nombres de tablas y funciones; LAYOUT diagrama ancho + panel de detalle */
+:root{color-scheme:dark;--bg:#12100E;--panel:#1C1815;--ink:#F3ECE3;--mut:#A99888;--line:#3A322B;--cli:#E2765C;--sb:#5FB3AE;--ext:#F0BE4E;--db:#8FB8E0}
+:root[data-theme=light]{color-scheme:light;--bg:#FBF6EE;--panel:#fff;--ink:#2A1E16;--mut:#6B5747;--line:#E3D5C5;--cli:#B5462F;--sb:#1F5C5B;--ext:#9A6B10;--db:#2C5E8F}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3vw,44px) max(4vw,16px);max-width:1280px;margin:0 auto}
+h1{font:700 clamp(26px,3.4vw,40px)/1.08 Inter,sans-serif;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+.lede{color:var(--mut);margin:0 0 18px;max-width:72ch}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-bottom:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--mut);padding:8px 6px 2px}
+.node{cursor:pointer}.node rect{transition:stroke-width .15s}.node:hover rect,.node.on rect{stroke-width:3}
+.node:focus{outline:none}.node:focus-visible rect{stroke-width:3;stroke-dasharray:4 3}
+.side{position:sticky;top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.side h2{font:700 18px/1.2 Inter;margin:0 0 4px}.side .k{font-size:12px;font-weight:600;letter-spacing:.02em;margin-bottom:10px}
+.side ul{margin:8px 0 0;padding-left:18px}.side li{margin:4px 0}
+code{font:500 13px "JetBrains Mono",monospace;background:rgba(127,127,127,.14);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:16px;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 44px;position:relative;font-size:14px}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:10px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/24px Inter;text-align:center}
+.steps b{display:block}
+h3{font:700 20px/1.2 Inter;margin:34px 0 6px}
+</style>
+</head>
+<body>
+<div class="band">
+<h1>Vision Board 2027: cómo fluye todo</h1>
+<p class="lede">De un QR en la sala a un tablero de varias ideas que se itera en vivo. Toca cualquier componente para ver qué hace, qué datos toca y qué pasa si falla.</p>
+<div class="legend"><span><i style="background:var(--cli)"></i>Cliente (Next.js en Vercel)</span><span><i style="background:var(--sb)"></i>Supabase</span><span><i style="background:var(--db)"></i>Datos</span><span><i style="background:var(--ext)"></i>APIs externas</span></div>
+<div class="wrap">
+<figure>
+<svg id="arch" viewBox="0 0 1000 590" role="img" aria-label="Arquitectura: el teléfono usa la app Next.js en Vercel, que habla con Supabase Auth y con las Edge Functions coach e iterate; estas llaman a Claude, FLUX y Unsplash, guardan imágenes en Storage y versiones en Postgres, y Realtime empuja cada versión al tablero y al muro.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g id="edges" fill="none" stroke-width="1.6"></g>
+<g id="nodes"></g>
+</svg>
+<figcaption>Arquitectura. Las flechas numeradas siguen el recorrido de una persona; las claves de APIs viven solo en las Edge Functions.</figcaption>
+</figure>
+<aside class="side" id="side" aria-live="polite"></aside>
+</div>
+
+<h3>El recorrido, paso a paso</h3>
+<ol class="steps" id="steps"></ol>
+
+<h3>Una iteración, de punta a punta</h3>
+<p class="lede">Ejemplo: la persona marca «Viajes» y «Carrera» y le escribe a Nova «de noche». Todo termina en una sola versión nueva del tablero.</p>
+<figure>
+<svg id="seq" viewBox="0 0 1000 560" role="img" aria-label="Secuencia de una iteración: el tablero llama a iterate con dos ideas, iterate inserta una versión pendiente, pide un plan a Claude, genera imágenes y fotos en paralelo, sube a Storage, marca la versión como lista y Realtime actualiza el tablero y el muro."></svg>
+<figcaption>Secuencia de una iteración. La versión aparece primero como «pendiente», así el muro ya muestra que algo está cambiando.</figcaption>
+</figure>
+</div>
+<script>
+{
+const C={cli:"var(--cli)",sb:"var(--sb)",db:"var(--db)",ext:"var(--ext)"};
+const N=[
+ {id:"phone",x:20,y:40,w:150,h:64,c:"cli",t:"Teléfono",s:"escanea el QR",d:{k:"Cliente",p:"La persona escanea el QR del muro y abre la app en su teléfono. No necesita cuenta: entra con sesión anónima.",l:["Sin instalar nada","Sesión anónima de Supabase"]}},
+ {id:"home",x:220,y:30,w:170,h:56,c:"cli",t:"/  Chat con Nova",s:"elige áreas e ideas",d:{k:"Next.js · Vercel",p:"Nova pregunta qué áreas quiere soñar (3 a 6) y propone una idea por área con su frase. La persona las ajusta y crea el tablero.",l:["Llama a la Edge Function <code>coach</code>","Plan B: formulario manual de ideas"]}},
+ {id:"board",x:220,y:120,w:170,h:56,c:"cli",t:"/board/[id]",s:"tablero iterable",d:{k:"Next.js · Vercel",p:"Collage de ideas. Se itera una idea, varias seleccionadas o todo el tablero; línea de tiempo con volver, comparar y ramas.",l:["Llama a <code>iterate</code> con <code>op</code> e <code>idea_ids</code>","Escucha Realtime de su tablero"]}},
+ {id:"wall",x:220,y:470,w:170,h:56,c:"cli",t:"/wall",s:"muro en el proyector",d:{k:"Next.js · Vercel",p:"Pantalla grande de la sala: el head de cada tablero, animado cuando llega una versión nueva, con ticker de iteraciones y el QR.",l:["Solo lectura (RLS: select público)","Suscrito a <code>board_versions</code>"]}},
+ {id:"auth",x:450,y:30,w:150,h:52,c:"sb",t:"Auth",s:"signInAnonymously",d:{k:"Supabase",p:"Crea un usuario anónimo y entrega el JWT con que el cliente llama a las Edge Functions.",l:["Activar Anonymous sign-ins","<code>boards.user_id = auth.uid()</code>"]}},
+ {id:"coach",x:450,y:120,w:150,h:52,c:"sb",t:"Edge Fn coach",s:"entrevista",d:{k:"Supabase Edge Function",p:"Conversa con Claude para pasar de áreas a ideas concretas: frase, prompt de imagen y búsqueda de foto por idea.",l:["Salida estructurada <code>CoachReply</code>","Secreto <code>ANTHROPIC_API_KEY</code>"]}},
+ {id:"iter",x:450,y:240,w:150,h:64,c:"sb",t:"Edge Fn iterate",s:"todas las operaciones",d:{k:"Supabase Edge Function",p:"Una función para todo: create, regenerate, swap_photo, restyle, edit_affirmation, lock, add_idea, remove_idea, nova y set_head. Cada llamada produce una sola versión hija.",l:["Valida JWT y dueño (403)","Nunca toca ideas fijadas","Si un proveedor falla, la idea conserva su imagen anterior"]}},
+ {id:"pg",x:450,y:380,w:150,h:64,c:"db",t:"Postgres",s:"boards · board_versions",d:{k:"Supabase DB",p:"Cada versión es un snapshot del tablero: <code>layout.ideas[]</code> con <code>idea_id</code> estable. <code>parent_id</code> forma el árbol; <code>boards.head_version_id</code> es lo visible.",l:["RLS: lectura pública, escritura solo service role","Máx. 25 versiones por tablero"]}},
+ {id:"rt",x:450,y:470,w:150,h:52,c:"sb",t:"Realtime",s:"cambios en vivo",d:{k:"Supabase Realtime",p:"Publica inserts y updates de <code>board_versions</code> y <code>boards</code>. El tablero y el muro se actualizan sin recargar.",l:["Publicación <code>supabase_realtime</code>"]}},
+ {id:"st",x:660,y:380,w:150,h:64,c:"db",t:"Storage",s:"bucket visions",d:{k:"Supabase Storage",p:"Guarda las imágenes generadas y las fotos: <code>visions/{board}/{idea}/{n}-image.jpg</code>. Bucket público, solo las funciones suben.",l:["URLs públicas en el layout"]}},
+ {id:"claude",x:830,y:110,w:150,h:64,c:"ext",t:"Claude (Nova)",s:"claude-opus-5-5",d:{k:"API de Anthropic",p:"Entrevista y planes de iteración en lenguaje natural. Devuelve JSON validado con zod: qué ideas cambiar, estilos, frases, ideas nuevas o a quitar.",l:["<code>effort: low</code> para responder rápido","Timeout 12 s → la interfaz sigue con chips"]}},
+ {id:"flux",x:830,y:230,w:150,h:56,c:"ext",t:"fal.ai FLUX",s:"schnell · ~1–2 s",d:{k:"API externa",p:"Genera la imagen de cada idea a partir de su prompt y estilos.",l:["<code>POST fal.run/fal-ai/flux/schnell</code>","Secreto <code>FAL_KEY</code>","Timeout 15 s"]}},
+ {id:"pex",x:830,y:320,w:150,h:56,c:"ext",t:"Unsplash",s:"fotos reales · plan B Openverse",d:{k:"API externa",p:"Una foto real por idea; «Otra foto» pide la página siguiente. Se usa la URL directa de Unsplash (sin copiar a Storage) y se avisa la descarga. Crédito al fotógrafo siempre visible.",l:["<code>GET api.unsplash.com/search/photos</code>","Secreto <code>UNSPLASH_ACCESS_KEY</code> · demo 50/h","Plan B: Openverse sin clave · Plan C: solo FLUX"]}}
+];
+const E=[["phone","home","1 abre"],["home","auth","2 sesión"],["home","coach","3 áreas → ideas"],["coach","claude","4 pide ideas"],["board","iter","5 op + idea_ids"],["iter","claude","6 plan (op nova)"],["iter","flux","7 imágenes"],["iter","pex","7 fotos"],["iter","st","8 sube JPG"],["iter","pg","9 inserta versión"],["pg","rt","10 cambio"],["rt","board","11 actualiza"],["rt","wall","11 actualiza"],["home","board","crea tablero"]];
+const B=id=>N.find(n=>n.id===id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function anchor(a,b){const ax=a.x+a.w/2,ay=a.y+a.h/2,bx=b.x+b.w/2,by=b.y+b.h/2,dx=bx-ax,dy=by-ay;
+ const pt=(n,sx,sy)=>{const cx=n.x+n.w/2,cy=n.y+n.h/2;const tx=sx===0?1e9:(n.w/2)/Math.abs(sx),ty=sy===0?1e9:(n.h/2)/Math.abs(sy);const t=Math.min(tx,ty);return[cx+sx*t,cy+sy*t]};
+ const L=Math.hypot(dx,dy)||1;return[pt(a,dx/L,dy/L),pt(b,-dx/L,-dy/L)]}
+let eh="";E.forEach(([f,t,l],i)=>{const a=B(f),b=B(t);const[[x1,y1],[x2,y2]]=anchor(a,b);const c=f==="iter"||t==="iter"?"var(--sb)":"currentColor";
+ const mx=(x1+x2)/2,my=(y1+y2)/2;eh+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" opacity=".75" marker-end="url(#ar)" style="color:${c}"/>`;
+ const tw=l.length*6.3+12;eh+=`<rect x="${mx-tw/2}" y="${my-10}" width="${tw}" height="18" rx="9" fill="var(--panel)" stroke="var(--line)"/><text x="${mx}" y="${my+3.5}" text-anchor="middle" font-size="11.5" fill="var(--ink)" font-family="Inter">${esc(l)}</text>`});
+document.getElementById("edges").innerHTML=eh;
+document.getElementById("nodes").innerHTML=`<rect x="430" y="10" width="400" height="570" rx="16" fill="none" stroke="var(--sb)" stroke-dasharray="5 5" opacity=".7"/><text x="446" y="570" font-size="12" font-weight="700" fill="var(--sb)" font-family="Inter">SUPABASE</text><rect x="205" y="10" width="200" height="570" rx="16" fill="none" stroke="var(--cli)" stroke-dasharray="5 5" opacity=".6"/><text x="220" y="570" font-size="12" font-weight="700" fill="var(--cli)" font-family="Inter">VERCEL · NEXT.JS</text>`+
+ N.map(n=>`<g class="node" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(n.t)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="var(--panel)" stroke="${C[n.c]}" stroke-width="1.6"/><rect x="${n.x}" y="${n.y}" width="5" height="${n.h}" rx="2" fill="${C[n.c]}"/><text x="${n.x+14}" y="${n.y+24}" font-size="13" font-weight="700" fill="var(--ink)" font-family="Inter">${esc(n.t)}</text><text x="${n.x+14}" y="${n.y+42}" font-size="11.5" fill="var(--mut)" font-family="Inter">${esc(n.s)}</text></g>`).join('')+
+ `<g><rect x="20" y="470" width="150" height="56" rx="10" fill="none" stroke="var(--cli)" stroke-dasharray="3 3"/><text x="34" y="494" font-size="13" font-weight="700" fill="var(--ink)" font-family="Inter">Proyector de la sala</text><text x="34" y="512" font-size="11.5" fill="var(--mut)" font-family="Inter">muestra /wall + QR</text></g><line x1="170" y1="498" x2="218" y2="498" stroke="currentColor" opacity=".6" marker-start="url(#ar)" style="color:var(--ink)"/>`;
+const side=document.getElementById("side");
+function show(id){const n=B(id);document.querySelectorAll(".node").forEach(g=>g.classList.toggle("on",g.dataset.id===id));
+ side.innerHTML=`<div class="k" style="color:${C[n.c]}">${n.d.k}</div><h2>${esc(n.t)}</h2><p>${n.d.p}</p><ul>${n.d.l.map(x=>`<li>${x}</li>`).join('')}</ul>`}
+document.getElementById("nodes").addEventListener("click",e=>{const g=e.target.closest(".node");if(g)show(g.dataset.id)});
+document.getElementById("nodes").addEventListener("keydown",e=>{const g=e.target.closest(".node");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();show(g.dataset.id)}});
+show("iter");
+const S=[["Escanea el QR","El teléfono abre la app; Supabase Auth crea una sesión anónima."],["Elige áreas con Nova","Salud, Viajes, Carrera… Nova (vía coach + Claude) propone una idea por área."],["Crea el tablero","iterate op:create genera en paralelo una imagen FLUX y una foto Unsplash por idea → v1."],["Itera","Una idea, varias seleccionadas o todo: regenerar, estilo, otra foto, frase, fijar, añadir o quitar."],["Conversa con Nova","Mensaje libre → Claude devuelve un plan sobre varias ideas → una sola versión nueva."],["Navega versiones","Volver (mueve el head), comparar dos, o iterar desde una antigua para abrir una rama."],["El muro reacciona","Realtime empuja cada versión al proyector: fundido, etiqueta y ticker de la sala."]];
+document.getElementById("steps").innerHTML=S.map(s=>`<li><b>${s[0]}</b>${s[1]}</li>`).join('');
+/* sequence */
+const lanes=["Tablero","iterate","Postgres","Claude","FLUX · Unsplash","Storage","Realtime → muro"],LX=i=>70+i*143;
+let q=`<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`;
+lanes.forEach((l,i)=>{q+=`<rect x="${LX(i)-62}" y="10" width="124" height="34" rx="8" fill="var(--panel)" stroke="${[C.cli,C.sb,C.db,C.ext,C.ext,C.db,C.sb][i]}" stroke-width="1.6"/><text x="${LX(i)}" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)" font-family="Inter">${l}</text><line x1="${LX(i)}" y1="44" x2="${LX(i)}" y2="545" stroke="var(--line)" stroke-dasharray="4 4"/>`});
+const M=[[0,1,"iterate(op:nova, idea_ids:[viajes, carrera], msg:\"de noche\")"],[1,2,"insert versión vN pending · head = vN"],[2,6,"INSERT → muro muestra «iterando…»"],[1,3,"plan JSON: estilo noche en 2 ideas"],[1,4,"2 imágenes FLUX + 2 fotos Unsplash"],[1,5,"sube 2 JPG (FLUX)"],[1,2,"update vN: layout, changed, done"],[2,6,"UPDATE → tablero y muro"],[6,0,"anillo mostaza en las 2 ideas"]];
+M.forEach(([a,b,t],i)=>{const y=80+i*52,x1=LX(a),x2=LX(b),dir=x2>x1?1:-1;q+=`<line x1="${x1}" y1="${y}" x2="${x2-dir*4}" y2="${y}" stroke="currentColor" style="color:${a==1||b==1?'var(--sb)':'var(--ink)'}" stroke-width="1.6" marker-end="url(#ar2)"/><text x="${Math.min(x1,x2)+8}" y="${y-7}" font-size="11.5" fill="var(--ink)" font-family="Inter">${esc(t)}</text>`});
+document.getElementById("seq").innerHTML=q;
+}
+</script>
+</body>
+</html>

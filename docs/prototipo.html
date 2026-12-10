@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vision Board 2027 — prototipo</title>
+<meta name="claude:search" content="Prototipo clicable de un vision board iterable con varias ideas. Un asistente mayordomo recoge metas de distintas áreas de la vida, arma un collage con una tarjeta por idea y cada pieza se puede regenerar, cambiar de estilo, fijar o reemplazar, con una línea de tiempo de versiones con ramas y comparación, y un muro en vivo. Estilo cálido de atardecer con ilustraciones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE cortés, cálido, de mayordomo
+   IDEA un tablero de sueños que se itera como un diseño: cada pieza tiene su historia
+   PICTURE el collage de 4 piezas ilustradas (atardecer, cordillera, corredor) es la página
+   COLOUR crema y café, terracota marca, mostaza = cambió, cordillera = en vivo
+   TYPE Fraunces para afirmaciones, Inter para la interfaz; LAYOUT tablero arriba, controles debajo, línea de tiempo al pie */
+:root{color-scheme:light dark;--bg:light-dark(#FBF6EE,#1C1612);--card:light-dark(#fff,#28201A);--ink:light-dark(#2A1E16,#F6EDE2);--mut:light-dark(#6B5747,#C2AE9C);--line:light-dark(#E7DACB,#3D3128);--ter:light-dark(#B5462F,#E2765C);--onter:light-dark(#fff,#1C1612);--tsoft:light-dark(#F6DCD2,#4A2A21);--mos:light-dark(#E0A526,#F0BE4E);--cor:light-dark(#1F5C5B,#7FC4C0);--csoft:light-dark(#D6EAE8,#183C3B)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ter);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font:600 20px/1.1 Fraunces,Georgia,serif;margin:0;flex:1}
+.tabs{display:flex;gap:6px}
+.tab{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{font-size:13px;color:var(--mut);padding:8px max(4vw,16px) 0}
+main{max-width:1180px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500}
+.chip.on{background:var(--tsoft);border-color:var(--ter)}
+.btn{height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--ter);color:var(--onter);font-weight:600}
+input.tx{height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font:16px Inter,sans-serif;flex:1}
+/* chat */
+.chat{max-width:520px;margin:0 auto}
+.who{display:flex;gap:10px;align-items:center;margin-bottom:12px}.av{width:40px;height:40px;border-radius:50%;background:var(--ter);color:var(--onter);display:grid;place-items:center;font:600 18px Fraunces,serif}
+.b{max-width:85%;padding:12px 15px;border-radius:22px;margin:8px 0;font-size:15px;line-height:22px;animation:in .3s ease}
+.a{background:var(--tsoft);border-bottom-left-radius:6px}.u{background:var(--card);border:1px solid var(--line);margin-left:auto;border-bottom-right-radius:6px}
+.sug{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.row{display:flex;gap:8px}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+/* board */
+.bd{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.bd{grid-template-columns:1fr}}
+.aff{display:flex;gap:8px;align-items:flex-start}.aff h2{font:500 clamp(24px,3vw,34px)/1.12 Fraunces,serif;margin:0;flex:1;text-wrap:balance}
+.aff input{font:500 24px Fraunces,serif}
+.meta{color:var(--mut);font-size:14px;margin:6px 0 14px}.meta b{color:var(--ink)}
+.view{background:var(--mos);color:#16110D;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-left:6px}
+.frame{background:var(--card);border-radius:22px;padding:10px;box-shadow:0 1px 2px rgba(42,30,22,.08),0 8px 24px rgba(42,30,22,.1);display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;aspect-ratio:1.35}
+.tile{position:relative;border-radius:14px;overflow:hidden;background:var(--line)}
+.tile svg{display:block;width:100%;height:100%}
+.t-hero{grid-row:1/4}.tile.chg{outline:3px solid var(--mos);outline-offset:2px}
+.tile.busy svg{filter:blur(6px) saturate(.6)}.tile.busy::after{content:"Generando…";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:600;background:rgba(22,17,13,.35)}
+.lab{position:absolute;right:8px;top:8px;background:rgba(22,17,13,.78);color:#F6EDE2;font-size:11px;line-height:14px;padding:3px 8px;border-radius:999px;pointer-events:none}
+.bar{position:absolute;left:8px;bottom:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
+.tb{min-height:32px;min-width:32px;padding:0 10px;border-radius:999px;border:0;background:rgba(22,17,13,.8);color:#F6EDE2;font-size:12px;font-weight:500}
+.tb.lk{background:#F6EDE2;color:#16110D}
+.menu{position:absolute;left:8px;bottom:44px;background:var(--card);border-radius:14px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:grid;gap:2px;z-index:3}
+.menu button{border:0;background:none;text-align:left;padding:8px 12px;border-radius:8px;font-size:14px}.menu button:hover{background:var(--tsoft)}
+.cred{font-size:12px;color:var(--mut);margin:10px 2px 0}
+.side h3{font:600 13px Inter;color:var(--mut);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.say{background:var(--tsoft);border-radius:22px 22px 22px 6px;padding:11px 14px;font-size:14px;line-height:20px;margin-bottom:8px}
+.hint{font-size:12px;color:var(--mut);margin-top:6px}
+/* timeline */
+.tl{margin-top:30px;border-top:1px solid var(--line);padding-top:18px}
+.tl h3{font:600 13px Inter;color:var(--mut);margin:0 0 10px}
+.lanes{overflow-x:auto;padding-bottom:6px}
+.lane{display:flex;gap:10px;align-items:flex-start;min-height:96px}
+.node{flex:none;width:86px;border:0;background:none;padding:0;text-align:left}
+.node .mini{width:86px;height:64px;border-radius:8px;overflow:hidden;display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:var(--card);padding:2px;border:2px solid transparent}
+.node .mini span{overflow:hidden;border-radius:4px}.node .mini span:first-child{grid-row:1/3}
+.node .mini svg{width:100%;height:100%;display:block}
+.node.head .mini{border-color:var(--mos)}.node.sel .mini{border-color:var(--cor)}
+.node b{display:block;font-size:12px;margin-top:3px}.node small{display:block;font-size:11px;line-height:14px;color:var(--mut)}
+.gap{flex:none;width:86px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.cmp h4{font:600 15px Fraunces,serif;margin:0 0 6px}.cmp .frame{aspect-ratio:1.35}.cmp p{font:500 15px/1.25 Fraunces,serif;margin:8px 2px 0}
+/* wall */
+.wall{background:#16110D;color:#F6EDE2;border-radius:22px;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:22px}
+@media(max-width:760px){.wall{grid-template-columns:1fr}}
+.wall h2{font:600 clamp(28px,4vw,44px)/1.05 Fraunces,serif;margin:0}
+.live{background:#D6EAE8;color:#1F5C5B;border-radius:999px;padding:2px 10px;font-weight:600;font-size:12px}
+.wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:16px}
+.wc{background:#2A211A;border-radius:14px;padding:8px;transition:transform .4s}.wc.new{outline:3px solid #F0BE4E}
+.wc .frame{aspect-ratio:1.35;padding:4px;gap:3px;border-radius:12px;background:#1C1612;box-shadow:none}.wc .tile{border-radius:8px}
+.wc p{font:500 14px/18px Fraunces,serif;margin:8px 4px 2px}.wc small{display:block;font-size:12px;color:#C2AE9C;margin:0 4px}
+.vb{display:inline-block;margin:6px 4px 0;background:#3D3128;border-radius:999px;padding:2px 8px;font-size:11px}
+.qr{background:#D6EAE8;color:#16110D;border-radius:22px;padding:14px;text-align:center;align-self:start}
+.q{width:150px;height:150px;margin:0 auto 10px;background:#fff;border-radius:6px;display:grid;grid-template-columns:repeat(9,1fr);gap:2px;padding:8px}.q i{background:#16110D}.q i.o{background:none}
+.tick{grid-column:1/-1;border-top:1px solid #3D3128;padding-top:10px;font-size:13px;color:#C2AE9C}.tick b{color:#F0BE4E}
+
+.mos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:210px;grid-auto-flow:dense;gap:10px;background:var(--card);border-radius:22px;padding:10px;box-shadow:0 1px 2px rgba(42,30,22,.08),0 8px 24px rgba(42,30,22,.1)}
+.idea{position:relative;border-radius:14px;overflow:hidden;background:var(--line)}
+.idea.big{grid-column:span 2;grid-row:span 2}.idea.big .ia p{font-size:24px}.idea.big .ph{bottom:52px}
+.idea>svg{display:block;width:100%;height:100%}
+.idea .ph{position:absolute;right:8px;bottom:84px;width:30%;max-width:120px;aspect-ratio:1;border-radius:10px;overflow:hidden;border:3px solid #F6EDE2;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.idea .ph svg{width:100%;height:100%;display:block}
+.idea .ia{position:absolute;left:0;right:0;top:0;padding:10px 12px 26px;background:linear-gradient(rgba(22,17,13,.72),transparent);color:#F6EDE2}
+.idea .ia small{font:600 11px Inter;letter-spacing:.02em;opacity:.9}.idea .ia p{font:500 17px/1.2 Fraunces,serif;margin:2px 0 0;text-wrap:balance}
+.idea.chg{outline:3px solid var(--mos);outline-offset:2px}
+.idea.pick{outline:3px solid var(--cor);outline-offset:2px}
+.idea.busy>svg{filter:blur(6px) saturate(.6)}.idea.busy::after{content:"Generando…";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:600;background:rgba(22,17,13,.35)}
+.idea .bar{left:8px;right:8px;bottom:8px}.idea .menu{bottom:46px}
+.ck{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:8px;border:2px solid #F6EDE2;background:rgba(22,17,13,.5);color:#F6EDE2;font-weight:700;z-index:2}
+.ck.on{background:var(--cor);border-color:var(--cor)}
+.addi{height:56px;align-self:start;border:2px dashed var(--line);border-radius:14px;background:none;color:var(--mut);font-weight:600}
+@media(max-width:700px){.mos{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:190px}.idea.big{grid-column:span 2;grid-row:span 1}}
+.areas{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ilist{display:grid;gap:8px;margin:10px 0}.ilist label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.mm{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:86px;height:64px;border-radius:8px;overflow:hidden;background:var(--card);padding:2px;border:2px solid transparent}
+.mm span{overflow:hidden;border-radius:3px}.mm svg{width:100%;height:100%;display:block}
+.node.head .mm{border-color:var(--mos)}.node.sel .mm{border-color:var(--cor)}
+.wmos{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;aspect-ratio:1.35;border-radius:10px;overflow:hidden}.wmos span{overflow:hidden}.wmos svg{width:100%;height:100%;display:block}
+.cmp .mos{grid-auto-rows:80px}.cmp .idea .ph{bottom:8px}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--csoft);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.selbar b{color:var(--cor)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><h1>Vision Board 2027 · Santiago</h1><div class="tabs"><button class="tab on" data-t="me">Mi tablero</button><button class="tab" data-t="wall">Muro de la sala</button></div></div>
+<p class="note">Prototipo simulado: las imágenes son ilustraciones generadas en la página; en la app real vienen de FLUX (generadas) y Unsplash (fotos).</p>
+<main id="app"></main>
+<svg width="0" height="0" style="position:absolute"><filter id="wc"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="9"/><feGaussianBlur stdDeviation=".6"/></filter></svg>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STY={"más cálido":"cálido","acuarela":"acuarela","cinematográfico":"cine","nocturno":"noche","minimalista":"mini"};
+let uid=0;const rnd=s=>{s=Math.sin(s*9301+49297)*233280;return s-Math.floor(s)};
+/* ---------- illustrated scenes by motif ---------- */
+function pal(st){const night=st.includes("noche"),warm=st.includes("cálido");
+ if(night)return{s1:"#0E1A33",s2:"#3A2E5A",sun:"#F3E7C4",m1:"#2B3A55",m2:"#1A2438",m3:"#10172A",g:"#141B2B",fig:"#0A0E18",acc:"#F0BE4E",lt:"#F0BE4E"};
+ if(warm)return{s1:"#F6A65A",s2:"#FBD9A0",sun:"#FFF0C2",m1:"#C9775B",m2:"#9E4F3D",m3:"#6E3226",g:"#D88B54",fig:"#3A1D14",acc:"#B5462F",lt:"#FFF0C2"};
+ return{s1:"#F4B27A",s2:"#FBE3C8",sun:"#FFF4DA",m1:"#8FA9B0",m2:"#5E7F86",m3:"#2F5254",g:"#C9A27A",fig:"#2A1E16",acc:"#B5462F",lt:"#FFF4DA"}}
+const fig=(x,y,s,c,pose)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}" stroke="${c}" stroke-linecap="round" stroke-width="5">`+(pose=="run"?`<circle cx="0" cy="-58" r="7" stroke="none"/><path d="M0-50 L-3-22" stroke-width="7"/><path d="M-3-24 L-16-4 L-26-6M-3-24 L8-6 L4 10" fill="none"/><path d="M-1-46 L-15-34 L-8-26M-1-46 L13-38 L20-46" stroke-width="4" fill="none"/>`:`<circle cx="0" cy="-40" r="6" stroke="none"/><path d="M0-33 L0-8 M0-8 L-5 8 M0-8 L5 8" fill="none"/>`+(pose=="up"?`<path d="M0-30 L-10-46 M0-30 L10-46" stroke-width="4" fill="none"/>`:`<path d="M0-30 L-8-18 M0-30 L8-18" stroke-width="4" fill="none"/>`))+`</g>`;
+function scene(t,W,H){const st=t.style,p=pal(st),r=k=>rnd(t.seed*13+k),night=st.includes("noche"),mini=st.includes("mini"),m=t.motif;
+ let o=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g${t.id}-${W}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.s1}"/><stop offset="1" stop-color="${p.s2}"/></linearGradient></defs><g ${st.includes("acuarela")?'filter="url(#wc)"':''}><rect width="${W}" height="${H}" fill="url(#g${t.id}-${W})"/>`;
+ const sx=W*(.2+r(1)*.6),sy=H*(.22+r(2)*.18),sr=Math.min(W,H)*(.08+r(3)*.06);
+ if(!["libro","casa"].includes(m))o+=`<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${p.sun}"/>`;
+ if(night)for(let i=0;i<16;i++)o+=`<circle cx="${r(10+i)*W}" cy="${r(40+i)*H*.45}" r="${.8+r(70+i)*1.3}" fill="#F6EDE2"/>`;
+ const mtn=(mini?[p.m2]:[p.m1,p.m2,p.m3]);
+ if(!["ciudad","libro"].includes(m))mtn.forEach((c,li)=>{const base=H*(.58+li*.09);let d=`M0 ${H} L0 ${base}`;const n=4+li*2;for(let i=0;i<=n;i++){const x=W*i/n,y=base-H*(.1+r(100+li*20+i)*.2)/(li+1)*1.6;d+=` L${x-W/n/2} ${y} L${x} ${base-H*.03*r(i+li)}`}o+=`<path d="${d} L${W} ${H}Z" fill="${c}"/>`});
+ o+=`<rect y="${H*.84}" width="${W}" height="${H*.16}" fill="${p.g}"/>`;const S=H/170;
+ if(m=="maraton"){o+=`<path d="M${W*.64} ${H*.86}V${H*.52}H${W*.9}V${H*.86}" stroke="${p.acc}" stroke-width="${W*.012}" fill="none"/><rect x="${W*.64}" y="${H*.5}" width="${W*.26}" height="${H*.06}" fill="${p.acc}"/>`+fig(W*(.3+r(5)*.12),H*.88,S,p.fig,"run")}
+ if(m=="viaje"){o+=`<path d="M${W*.5} ${H*.86}L${W*.62} ${H*.66}L${W*.74} ${H*.86}Z" fill="${p.acc}"/><path d="M${W*.62} ${H*.66}V${H*.86}" stroke="${p.lt}" stroke-width="2"/>`+fig(W*.3,H*.88,S*.9,p.fig,"up")+fig(W*.38,H*.88,S*.6,p.fig,"up")}
+ if(m=="ciudad"){for(let i=0;i<10;i++){const w=W*.085,h=H*(.2+r(200+i)*.38);o+=`<rect x="${i*W*.1}" y="${H*.84-h}" width="${w}" height="${h}" fill="${i%3?p.m3:p.m2}"/>`;for(let j=0;j<4;j++)if(r(300+i*7+j)>.4)o+=`<rect x="${i*W*.1+w*.35}" y="${H*.84-h+H*.04+j*H*.06}" width="${w*.18}" height="${H*.025}" fill="${night?"#F0BE4E":p.lt}"/>`}o+=`<rect x="${W*.35}" y="${H*.7}" width="${W*.3}" height="${H*.12}" rx="4" fill="${p.acc}"/><text x="${W*.5}" y="${H*.785}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="${H*.06}" fill="#fff">MI STARTUP</text>`}
+ if(m=="familia"){o+=fig(W*.3,H*.9,S*1.1,p.fig,"up")+fig(W*.5,H*.9,S*.7,p.fig,"up")+fig(W*.68,H*.9,S*1.15,p.fig,"down")+`<path d="M${W*.5} ${H*.28}c-${W*.04}-${H*.08}-${W*.12}-${H*.02}-${W*.06} ${H*.08}l${W*.06} ${H*.06}l${W*.06}-${H*.06}c${W*.06}-${H*.1}-${W*.02}-${H*.16}-${W*.06}-${H*.08}z" fill="${p.acc}"/>`}
+ if(m=="libro"){o+=`<rect width="${W}" height="${H*.84}" fill="${p.m1}" opacity=".5"/>`;for(let i=0;i<8;i++)o+=`<rect x="${W*.08+i*W*.07}" y="${H*(.2+r(400+i)*.12)}" width="${W*.055}" height="${H*.64}" fill="${[p.acc,p.m3,p.m2,"#E0A526"][i%4]}"/>`;o+=`<path d="M${W*.62} ${H*.8}q${W*.08}-${H*.08} ${W*.16} 0q${W*.08}-${H*.08} ${W*.16} 0v-${H*.3}q-${W*.08}-${H*.08}-${W*.16} 0q-${W*.08}-${H*.08}-${W*.16} 0z" fill="#F6EDE2" stroke="${p.fig}" stroke-width="2"/>`}
+ if(m=="casa"){o+=`<path d="M${W*.3} ${H*.86}V${H*.55}L${W*.5} ${H*.38}L${W*.7} ${H*.55}V${H*.86}Z" fill="${p.acc}"/><rect x="${W*.45}" y="${H*.68}" width="${W*.1}" height="${H*.18}" fill="${p.fig}"/><rect x="${W*.34}" y="${H*.6}" width="${W*.08}" height="${H*.08}" fill="${night?"#F0BE4E":p.lt}"/><rect x="${W*.58}" y="${H*.6}" width="${W*.08}" height="${H*.08}" fill="${night?"#F0BE4E":p.lt}"/><circle cx="${W*.82}" cy="${H*.7}" r="${H*.1}" fill="${p.m3}"/>`}
+ if(m=="musica"){o+=`<g transform="translate(${W*.5} ${H*.55}) rotate(-12)"><ellipse cx="0" cy="${H*.1}" rx="${W*.12}" ry="${H*.17}" fill="${p.acc}"/><ellipse cx="0" cy="-${H*.08}" rx="${W*.09}" ry="${H*.12}" fill="${p.acc}"/><rect x="-3" y="-${H*.42}" width="6" height="${H*.4}" fill="${p.fig}"/><path d="M-${W*.2} ${H*.02}L${W*.2} -${H*.08}" stroke="${p.fig}" stroke-width="3"/></g>`}
+ if(m=="ahorro"){for(let i=0;i<5;i++)o+=`<rect x="${W*.3}" y="${H*.8-i*H*.07}" width="${W*.16}" height="${H*.06}" rx="${H*.03}" fill="#E0A526" stroke="#9A6B10" stroke-width="2"/>`;for(let i=0;i<3;i++)o+=`<rect x="${W*.54}" y="${H*.8-i*H*.07}" width="${W*.16}" height="${H*.06}" rx="${H*.03}" fill="#E0A526" stroke="#9A6B10" stroke-width="2"/>`;o+=`<path d="M${W*.25} ${H*.4}L${W*.45} ${H*.3}L${W*.6} ${H*.36}L${W*.78} ${H*.2}" stroke="${p.acc}" stroke-width="${H*.025}" fill="none" stroke-linecap="round"/>`}
+ o+=`</g>`;if(st.includes("cine"))o+=`<rect width="${W}" height="${H*.1}" fill="#000"/><rect y="${H*.9}" width="${W}" height="${H*.1}" fill="#000"/>`;
+ return o+`</svg>`}
+/* areas */
+const AREAS={"Salud":["maraton","Corro mi primera maratón","familia"],"Viajes":["viaje","Recorro la Patagonia con mi hija","viaje"],"Carrera":["ciudad","Lanzo mi startup desde Santiago","ciudad"],"Amor y familia":["familia","Celebro cada domingo con mi familia","familia"],"Aprendizaje":["libro","Leo 24 libros y aprendo portugués","libro"],"Hogar":["casa","Me mudo a una casa con patio","casa"],"Creatividad":["musica","Toco cello en una orquesta","musica"],"Finanzas":["ahorro","Ahorro para mi año sabático","ahorro"]};
+const PHM=["familia","viaje","ciudad","libro","casa","musica","ahorro","maraton"],NAMES=["Camila Rojas","Diego Fuentes","Ana Morales","Tomás Vera","Paz Lagos"];
+/* ---------- state ---------- */
+let picks=[],versions=[],head=null,view=null,sel=[],from=null,novaSay="",openMenu=null,tab="me",chatStep=0,picked=[],drafts={},busy={},cmpOn=false,editing=null,ticks=[["Camila","añadió la idea «Viajes»"],["Diego","aplicó acuarela"]];
+const mk=(motif,seed)=>({id:++uid,motif,seed:seed??Math.floor(Math.random()*999),style:[]});
+const newIdea=(area,title)=>{const a=AREAS[area];return{iid:++uid,area,aff:title||a[1],img:mk(a[0]),photo:{...mk(a[2]),credit:NAMES[uid%5]},locked:false}};
+const V=id=>versions.find(v=>v.id===id);
+function commit(base,label,mut){const v=JSON.parse(JSON.stringify(base));v.id=++uid;v.n=versions.length+1;v.parent=base.id;v.label=label;v.changed=[];mut(v);versions.push(v);head=v.id;view=null;from=null;return v}
+const I=(v,iid)=>v.ideas.find(x=>x.iid==iid);
+function touch(v,iid,fn){const x=I(v,iid);if(!x||x.locked)return false;fn(x);if(!v.changed.includes(+iid))v.changed.push(+iid);return true}
+function act(label,mut,ids){const base=V(from||head);ids.forEach(s=>busy[s]=1);render();setTimeout(()=>{busy={};commit(base,label,mut);pushTick("Tú",label);render()},650)}
+function pushTick(w,l){ticks.unshift([w,l]);ticks=ticks.slice(0,5)}
+const short=x=>x.area.toLowerCase();
+/* ---------- render ---------- */
+function mosaic(v,small){const n=v.ideas.length;return `<div class="mos">`+v.ideas.map((x,i)=>{const cls=i==0&&n>2?"big":"";
+ return `<div class="idea ${cls}${!small&&picks.includes(x.iid)?' pick':''}${!small&&v.changed.includes(x.iid)?' chg':''}${!small&&busy[x.iid]?' busy':''}">${scene(x.img,400,320)}<div class="ph">${scene(x.photo,140,140)}</div><div class="ia"><small>${esc(x.area)}${x.locked?' · fijada':''}</small><p>${esc(x.aff)}</p></div>${small?'':`<button class="ck${picks.includes(x.iid)?' on':''}" data-a="pick" data-i="${x.iid}" aria-label="Seleccionar idea">${picks.includes(x.iid)?'✓':''}</button>`+ideaUI(x)}</div>`}).join('')+(small?'':`<button class="addi" data-a="add">+ Añadir idea</button>`)+`</div>`}
+function ideaUI(x){let b=`<div class="bar">`;if(!x.locked)b+=`<button class="tb" data-a="regen" data-i="${x.iid}" title="Regenerar imagen" aria-label="Regenerar imagen">↻</button><button class="tb" data-a="menu" data-i="${x.iid}">Estilo</button><button class="tb" data-a="swap" data-i="${x.iid}" title="Otra foto" aria-label="Otra foto">⇄</button><button class="tb" data-a="edit" data-i="${x.iid}" title="Editar frase" aria-label="Editar frase">✎</button>`;
+ b+=`<button class="tb${x.locked?' lk':''}" data-a="lock" data-i="${x.iid}">${x.locked?'Fijada':'Fijar'}</button>${x.locked?'':`<button class="tb" data-a="del" data-i="${x.iid}" aria-label="Quitar idea">✕</button>`}</div>`;
+ if(openMenu==x.iid)b+=`<div class="menu">${Object.keys(STY).map(k=>`<button data-a="istyle" data-i="${x.iid}" data-v="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
+ if(editing==x.iid)b+=`<div class="menu" style="left:8px;right:8px;bottom:8px"><form class="row" id="ef"><input class="tx" id="ei" value="${esc(x.aff)}"><button class="btn">OK</button></form></div>`;return b}
+const mm=v=>`<span class="mm">`+v.ideas.slice(0,6).map(x=>`<span>${scene(x.img,60,60)}</span>`).join('')+`</span>`;
+function timeline(){const depth={};versions.forEach(v=>{const p=v.parent&&V(v.parent);const sib=p?versions.filter(x=>x.parent===p.id):[];depth[v.id]=p?(depth[p.id]+(sib.indexOf(v)>0?1:0)):0});
+ const lanes={};versions.forEach(v=>{(lanes[depth[v.id]]=lanes[depth[v.id]]||[]).push(v)});
+ const col=v=>{let c=0,x=v;while(x.parent){c++;x=V(x.parent)}return c};
+ let h=`<div class="lanes">`;Object.keys(lanes).forEach(l=>{h+=`<div class="lane">`;let c=0;lanes[l].forEach(v=>{while(c<col(v)){h+=`<span class="gap"></span>`;c++}h+=`<button class="node${v.id===head?' head':''}${sel.includes(v.id)?' sel':''}" data-a="node" data-v="${v.id}">${mm(v)}<b>v${v.n}${v.id===head?' · actual':''}</b><small>${esc(v.label)}</small></button>`;c++});h+=`</div>`});h+=`</div>`;
+ const s=sel.length?V(sel[sel.length-1]):null;
+ h+=`<div class="acts">${s?`<button class="chip" data-a="see">Ver v${s.n}</button><button class="chip" data-a="back">Volver aquí</button><button class="chip" data-a="from">Iterar desde v${s.n}</button>`:''}<button class="chip${sel.length==2?' on':''}" data-a="cmp" ${sel.length==2?'':'disabled'}>Comparar ${sel.length==2?'v'+V(sel[0]).n+' y v'+V(sel[1]).n:'(elija dos)'}</button></div>`;
+ if(sel.length==2&&cmpOn){h+=`<div class="cmp">${sel.map(V).map(v=>`<div><h4>v${v.n} · ${esc(v.label)}</h4>${mosaic(v,1)}</div>`).join('')}</div>`}
+ return h}
+function render(){const app=$("#app");if(tab==="wall"){renderWall(app);return}
+ if(chatStep<2){app.innerHTML=`<div class="chat"><div class="who"><div class="av">N</div><div><b>Nova</b><br><small style="color:var(--mut)">Ilumina tus metas</small></div></div>
+ <div class="b a">¡Hola! Soy Nova ✦ Un vision board junta varias ideas para tu 2027. ¿Qué áreas de tu vida quieres soñar? Elige de tres a seis.</div>
+ ${chatStep==0?`<div class="areas">${Object.keys(AREAS).map(k=>`<button class="chip${picked.includes(k)?' on':''}" data-a="area" data-v="${k}">${k}</button>`).join('')}</div><button class="btn" data-a="next" ${picked.length<2?'disabled':''}>Continuar con ${picked.length} áreas</button>`:
+ `<div class="b u">${esc(picked.join(", "))}</div><div class="b a">¡Me encanta! Te propongo una idea por área, escrita como si ya la estuvieras viviendo. Cámbialas como quieras.</div><div class="ilist">${picked.map(k=>`<label>${k}<input class="tx" data-d="${k}" value="${esc(drafts[k]??AREAS[k][1])}"></label>`).join('')}</div><button class="btn" data-a="build">Crear mi tablero</button>`}</div>`;return}
+ const v=V(view||head);
+ app.innerHTML=`<div class="aff"><h2>Mi 2027 · ${v.ideas.length} ideas</h2></div><p class="meta"><b>v${v.n}</b> · ${esc(v.label)}${view?`<span class="view">Viendo una versión anterior</span>`:''}${from?`<span class="view">La próxima iteración sale de v${V(from).n} (rama)</span>`:''}</p>
+ <div class="bd"><div>${picks.length?`<div class="selbar"><b>${picks.length} ideas seleccionadas</b><button class="chip" data-a="mregen">↻ Regenerar</button><button class="chip" data-a="mswap">⇄ Otras fotos</button><button class="chip" data-a="mlock">Fijar</button><button class="chip" data-a="mdel">Quitar</button><button class="chip" data-a="unpick">Limpiar</button></div>`:`<p class="hint" style="margin:0 0 10px">Marca varias ideas con la casilla para iterarlas juntas.</p>`}${mosaic(v)}<p class="cred">Cada idea: imagen generada con FLUX + foto de Unsplash (${v.ideas.map(x=>esc(x.photo.credit)).slice(0,3).join(", ")}…) · anillo amarillo: cambió en esta versión</p></div>
+ <div class="side"><h3>${picks.length?'Aplicar a las '+picks.length+' ideas seleccionadas':'Aplicar a todo el tablero'} (respeta las fijadas)</h3><div class="chips">${Object.keys(STY).map(k=>`<button class="chip" data-a="all" data-v="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+ <h3>Pídele a Nova${picks.length?' (sobre las seleccionadas)':''}</h3>${novaSay?`<div class="say">${esc(novaSay)}</div>`:''}<form class="row" id="af"><input class="tx" id="ai" placeholder="Ej.: el viaje de noche" autocomplete="off"><button class="btn">Iterar</button></form>
+ <p class="hint">Prueba: «el viaje y la carrera de noche», «todo más cálido», «agrega una idea de hogar», «quita finanzas», «otra foto para carrera», «acuarela».</p></div></div>
+ <div class="tl"><h3>Línea de tiempo del tablero · toque una versión para verla, volver o iterar desde ella</h3>${timeline()}</div>`}
+function renderWall(app){const me=V(head);const ot=[["Camila",["Viajes","Amor y familia","Aprendizaje"],"acuarela"],["Diego",["Carrera","Finanzas","Salud","Hogar"],"cine"],["Fernanda",["Creatividad","Viajes","Salud"],"cálido"]];
+ const wm=ideas=>`<div class="wmos">`+ideas.slice(0,6).map(x=>`<span>${scene(x,120,100)}</span>`).join('')+`</div>`;
+ app.innerHTML=`<div class="wall"><div><h2>Santiago sueña 2027</h2><p style="margin:8px 0 0"><span class="live">● En vivo</span> <span style="font-size:14px">${4} tableros · ${17+(me?me.ideas.length:0)} ideas · ${30+versions.length*3} iteraciones</span></p><div class="wg">
+ ${me?`<div class="wc new">${wm(me.ideas.map(x=>x.img))}<p>${me.ideas.map(x=>esc(x.area)).join(" · ")}</p><small>Tú · v${me.n} · ${esc(me.label)}</small></div>`:''}
+ ${ot.map((o,i)=>`<div class="wc">${wm(o[1].map((a,j)=>({...mk(AREAS[a][0],i*40+j*7),style:[o[2]],id:"w"+i+j})))}<p>${o[1].join(" · ")}</p><small>${o[0]} · v${3+i} · ${o[2]}</small></div>`).join('')}</div></div>
+ <div class="qr"><div class="q">${Array.from({length:81},(_,k)=>`<i class="${rnd(k)>.5?'':'o'}"></i>`).join('')}</div><b style="font:600 15px/19px Fraunces,serif;display:block">Escanea y cuéntale tus ideas a Nova</b><small>Itéralas hasta que se parezcan a tu 2027</small></div>
+ <div class="tick"><b>Ahora</b> · ${ticks.map(t=>esc(t[0])+" "+esc(t[1])).join(" · ")}</div></div>`}
+/* ---------- events ---------- */
+document.addEventListener("input",e=>{if(e.target.dataset.d)drafts[e.target.dataset.d]=e.target.value});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a],[data-t]");if(!b)return;
+ if(b.dataset.t){tab=b.dataset.t;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));render();return}
+ const a=b.dataset.a,i=b.dataset.i,val=b.dataset.v;
+ if(a==="area"){picked=picked.includes(val)?picked.filter(x=>x!==val):[...picked,val].slice(0,6);render();return}
+ if(a==="next"){chatStep=1;render();return}
+ if(a==="build"){const v={id:++uid,n:1,parent:null,label:"creado con Nova",changed:[],ideas:picked.map(k=>newIdea(k,(drafts[k]??AREAS[k][1]).trim()||AREAS[k][1]))};versions.push(v);head=v.id;chatStep=2;novaSay="¡Listo! Aquí está tu tablero con "+v.ideas.length+" ideas. Juega con cada idea por separado o pídeme cambios para varias a la vez.";pushTick("Tú","creó su tablero");render();return}
+ if(view&&["regen","swap","istyle","all","lock","del","add"].includes(a))view=null;
+ const name=id=>short(I(V(from||head),id));
+ if(a==="pick"){picks=picks.includes(+i)?picks.filter(x=>x!=i):[...picks,+i];render();return}
+ if(a==="unpick"){picks=[];render();return}
+ const P=()=>{const base=V(from||head);return picks.filter(id=>I(base,id))};
+ const names=ids=>ids.map(id=>short(I(V(from||head),id))).join(", ");
+ if(a==="mregen"){const ids=P().filter(id=>!I(V(from||head),id).locked);act("regeneró "+names(ids),v=>ids.forEach(id=>touch(v,id,x=>{x.img.seed=Math.floor(Math.random()*999)})),ids);return}
+ if(a==="mswap"){const ids=P().filter(id=>!I(V(from||head),id).locked);act("otras fotos en "+names(ids),v=>ids.forEach(id=>touch(v,id,x=>{x.photo.motif=PHM[(PHM.indexOf(x.photo.motif)+1)%PHM.length];x.photo.seed++})),ids);return}
+ if(a==="mlock"){const ids=P();commit(V(from||head),"fijó "+names(ids),v=>ids.forEach(id=>I(v,id).locked=true));picks=[];render();return}
+ if(a==="mdel"){const ids=P().filter(id=>!I(V(from||head),id).locked);commit(V(from||head),"quitó "+names(ids),v=>{v.ideas=v.ideas.filter(x=>!ids.includes(x.iid))});picks=[];render();return}
+ if(a==="regen")act("regeneró "+name(i),v=>touch(v,i,x=>{x.img.seed=Math.floor(Math.random()*999);x.img.id=++uid}),[i]);
+ else if(a==="swap")act("otra foto en "+name(i),v=>touch(v,i,x=>{x.photo.motif=PHM[(PHM.indexOf(x.photo.motif)+1)%PHM.length];x.photo.seed++;x.photo.credit=NAMES[Math.floor(Math.random()*5)]}),[i]);
+ else if(a==="menu"){openMenu=openMenu==i?null:i;editing=null;render()}
+ else if(a==="istyle"){openMenu=null;act(val+" en "+name(i),v=>touch(v,i,x=>{x.img.style=[STY[val]];x.photo.style=[STY[val]]}),[i])}
+ else if(a==="edit"){editing=editing==i?null:i;openMenu=null;render();const f=$("#ei");if(f)f.focus()}
+ else if(a==="lock"){const base=V(from||head),x=I(base,i);commit(base,(x.locked?"liberó ":"fijó ")+short(x),v=>{I(v,i).locked=!I(v,i).locked});render()}
+ else if(a==="del"){const base=V(from||head);commit(base,"quitó "+name(i),v=>{v.ideas=v.ideas.filter(x=>x.iid!=i)});render()}
+ else if(a==="add"){const base=V(from||head);const left=Object.keys(AREAS).filter(k=>!base.ideas.some(x=>x.area===k));if(!left.length)return;const k=left[0];const ni=newIdea(k);act("añadió "+k.toLowerCase(),v=>{v.ideas.push(ni);v.changed.push(ni.iid)},[])}
+ else if(a==="all"){const base=V(from||head);const scope=P().length?P():base.ideas.map(x=>x.iid);act(val+(P().length?" en "+names(scope):" a todo"),v=>v.ideas.filter(x=>scope.includes(x.iid)).forEach(x=>touch(v,x.iid,y=>{[y.img,y.photo].forEach(z=>{const s2=STY[val];z.style=[...z.style.filter(q=>!((s2=="noche"&&q=="cálido")||(s2=="cálido"&&q=="noche"))&&q!==s2),s2]})})),base.ideas.filter(x=>!x.locked&&scope.includes(x.iid)).map(x=>x.iid))}
+ else if(a==="node"){const id=+val;sel=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id].slice(-2);cmpOn=false;render()}
+ else if(a==="see"){view=sel[sel.length-1];render()}
+ else if(a==="back"){head=sel[sel.length-1];view=null;pushTick("Tú","volvió a v"+V(head).n);render()}
+ else if(a==="from"){from=sel[sel.length-1];view=from;novaSay="Perfecto, tu próxima iteración saldrá de v"+V(from).n+" y abrirá una rama nueva.";render()}
+ else if(a==="cmp"){cmpOn=!cmpOn;render()}
+});
+document.addEventListener("submit",e=>{e.preventDefault();
+ if(e.target.id==="ef"){const t=$("#ei").value.trim(),id=editing;editing=null;if(t){commit(V(from||head),"editó la frase de "+short(I(V(from||head),id)),v=>{touch(v,id,x=>x.aff=t)})}render();return}
+ if(e.target.id==="af"){const m=$("#ai").value.trim();if(!m)return;const l=m.toLowerCase(),plan=[];const base=V(from||head);
+  const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+  const KEY={"Salud":"salud|marat|correr","Viajes":"viaj|patagon","Carrera":"carrera|startup|trabajo","Amor y familia":"amor|famil","Aprendizaje":"aprend|libro|leer","Hogar":"hogar|casa","Creatividad":"creativ|cello|music","Finanzas":"finanz|ahorr|plata"};
+  const hit=Object.keys(KEY).filter(k=>new RegExp(KEY[k]).test(norm(l)));
+  const addR=/agrega|añade|anade|suma/.test(l),delR=/quita|saca|elimina/.test(l);
+  const pk=picks.filter(id=>I(base,id));const targets=hit.length&&!addR&&!delR?base.ideas.filter(x=>hit.includes(x.area)).map(x=>x.iid):pk.length?pk:base.ideas.map(x=>x.iid);
+  const tgtFree=targets.filter(id=>!I(base,id).locked);
+  act("Nova: "+(m.length>22?m.slice(0,22)+"…":m),v=>{
+   const st=s2=>targets.forEach(id=>touch(v,id,y=>[y.img,y.photo].forEach(z=>z.style=[...z.style.filter(q=>!(q=="noche"&&s2=="cálido")&&!(q=="cálido"&&s2=="noche")&&q!==s2),s2])));
+   if(addR&&hit.length){hit.forEach(k=>{if(!v.ideas.some(x=>x.area===k)){const ni=newIdea(k);v.ideas.push(ni);v.changed.push(ni.iid)}});plan.push("agregué "+hit.join(" y ").toLowerCase())}
+   else if(delR&&hit.length){const lk=v.ideas.filter(x=>hit.includes(x.area)&&x.locked);v.ideas=v.ideas.filter(x=>!hit.includes(x.area)||x.locked);plan.push("quité "+hit.join(" y ").toLowerCase()+(lk.length?" (salvo lo fijado)":""))}
+   else{
+    if(/noche|nocturn/.test(l)){st("noche");plan.push("lo llevé a la noche")}
+    if(/cálid|calid|atardecer|amanecer/.test(l)){st("cálido");plan.push("le di una luz más cálida")}
+    if(/acuarela/.test(l)){st("acuarela");plan.push("lo pinté en acuarela")}
+    if(/cine/.test(l)){st("cine");plan.push("le di un aire de cine")}
+    if(/foto/.test(l)){targets.forEach(id=>touch(v,id,x=>{x.photo.motif=PHM[(PHM.indexOf(x.photo.motif)+1)%PHM.length];x.photo.seed++}));plan.push("cambié las fotos")}
+    if(/frase|corta/.test(l)){targets.forEach(id=>touch(v,id,x=>x.aff=x.aff.split(" ").slice(0,4).join(" ")));plan.push("acorté las frases")}
+    if(!plan.length){targets.forEach(id=>touch(v,id,x=>{x.img.seed=Math.floor(Math.random()*999)}));plan.push("reinventé las imágenes")}
+    if(hit.length)plan[0]+=" en "+hit.join(" y ").toLowerCase();else if(pk.length)plan[0]+=" en las "+pk.length+" ideas seleccionadas"}
+   const lk=v.ideas.filter(x=>x.locked).length;novaSay="¡Hecho! "+(p0=>p0[0].toUpperCase()+p0.slice(1))(plan.join(", "))+"."+(lk?" Tus ideas fijadas siguen igual.":"");
+  },tgtFree)}});
+render();
+}
+</script>
+</body>
+</html>
