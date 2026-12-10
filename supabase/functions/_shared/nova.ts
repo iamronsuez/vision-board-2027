@@ -2,6 +2,8 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
 import { betaZodOutputFormat } from "npm:@anthropic-ai/sdk@1.19.0/helpers/beta/zod";
 import { z } from "npm:zod@4";
+import { Output, streamText } from "npm:ai@7.1.4";
+import { createAnthropic } from "npm:@ai-sdk/anthropic@4.0.119";
 import type { Idea } from "./types.ts";
 
 const MODEL = "claude-opus-5-5";
@@ -83,13 +85,75 @@ async function ask<T extends z.ZodType>(
   }
 }
 
-/** Coach interview turn. */
-export function coachTurn(messages: ChatTurn[]): Promise<CoachReplyOut | null> {
-  return ask(CoachReplySchema, messages, 3000);
+/** Streams Nova's `reply` text as it is generated (deltas only). */
+export type OnReply = (delta: string) => void;
+
+const FIRST_CHUNK_MS = 12_000; // spec §7: plan B if Claude hasn't started answering in 12 s
+const STREAM_TOTAL_MS = 30_000; // once text is flowing the person sees progress; hard cap
+
+let provider: ReturnType<typeof createAnthropic> | null = null;
+function aiAnthropic() {
+  provider ??= createAnthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
+  return provider;
+}
+
+/**
+ * Streaming variant of `ask` built on the Vercel AI SDK (`streamText` + `Output.object`).
+ * `reply` is the first field of every schema, so it streams before the rest of the object;
+ * each new piece of `reply` is passed to `onReply`. Returns the validated object, or null on
+ * refusal / timeout / invalid output (same plan B as `ask`).
+ */
+async function askStream<T extends z.ZodObject<{ reply: z.ZodString }>>(
+  schema: T,
+  messages: ChatTurn[],
+  onReply: OnReply,
+  maxTokens = 2000,
+): Promise<z.infer<T> | null> {
+  try {
+    const result = streamText({
+      model: aiAnthropic()(MODEL),
+      system: SYSTEM_PROMPT,
+      messages,
+      maxOutputTokens: maxTokens,
+      output: Output.object({ schema }),
+      providerOptions: {
+        anthropic: { effort: "low", structuredOutputMode: "outputFormat", fallbacks: "default" },
+      },
+      timeout: { firstChunkMs: FIRST_CHUNK_MS, totalMs: STREAM_TOTAL_MS },
+      maxRetries: 0,
+      onError: ({ error }) =>
+        console.error("nova: stream failed", error instanceof Error ? error.message : error),
+    });
+    let sent = "";
+    for await (const partial of result.partialOutputStream) {
+      const reply = (partial as { reply?: unknown } | undefined)?.reply;
+      if (typeof reply === "string" && reply.length > sent.length && reply.startsWith(sent)) {
+        onReply(reply.slice(sent.length));
+        sent = reply;
+      }
+    }
+    if ((await result.finishReason) === "content-filter") return null;
+    const out = (await result.output) as z.infer<T>;
+    if (out.reply.length > sent.length && out.reply.startsWith(sent)) onReply(out.reply.slice(sent.length));
+    return out;
+  } catch (err) {
+    console.error("nova: stream output unavailable", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** Coach interview turn. With `onReply`, Nova's reply streams through the AI SDK. */
+export function coachTurn(messages: ChatTurn[], onReply?: OnReply): Promise<CoachReplyOut | null> {
+  return onReply ? askStream(CoachReplySchema, messages, onReply, 3000) : ask(CoachReplySchema, messages, 3000);
 }
 
 /** Plan for `op: "nova"`: Claude sees every idea, the current selection and the message. */
-export function novaPlan(ideas: Idea[], selectedIds: string[], message: string): Promise<NovaPlan | null> {
+export function novaPlan(
+  ideas: Idea[],
+  selectedIds: string[],
+  message: string,
+  onReply?: OnReply,
+): Promise<NovaPlan | null> {
   const board = ideas.map((i) => ({
     idea_id: i.idea_id,
     area: i.area,
@@ -110,7 +174,8 @@ export function novaPlan(ideas: Idea[], selectedIds: string[], message: string):
     "El tablero tiene entre 1 y 8 ideas en total. Para añadir ideas usa add_ideas; para quitarlas usa remove_idea_ids.",
     `Mensaje de la persona: ${message}`,
   ].join("\n");
-  return ask(NovaPlanSchema, [{ role: "user", content }]);
+  const messages: ChatTurn[] = [{ role: "user", content }];
+  return onReply ? askStream(NovaPlanSchema, messages, onReply) : ask(NovaPlanSchema, messages);
 }
 
 /** Completes a new idea for `add_idea` (Nova proposes title/affirmation/prompt/query). */

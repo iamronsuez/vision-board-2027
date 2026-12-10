@@ -74,3 +74,78 @@ export async function coach(body: {
   if (error) throw await toFunctionError(error);
   return data as CoachReply & { fallback?: boolean };
 }
+
+type ReplyDelta = (delta: string) => void;
+
+/**
+ * Calls an Edge Function with `Accept: text/event-stream` and reads its SSE stream:
+ * `{type:"reply", delta}` events go to `onReply`; `done` resolves with the same body the
+ * JSON call returns; `error` rejects with a FunctionError carrying the HTTP status.
+ * Nova's text is generated with the Vercel AI SDK on the server (see _shared/nova.ts).
+ */
+async function streamFunction<T>(name: string, body: unknown, onReply: ReplyDelta): Promise<T> {
+  await ensureSession();
+  const supabase = createClient();
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new FunctionError("Sesión inválida", 401);
+
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    },
+    body: JSON.stringify(body),
+  });
+
+  // Gateway errors (or an old deployment without streaming) come back as plain JSON.
+  if (!(res.headers.get("content-type") ?? "").includes("text/event-stream") || !res.body) {
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new FunctionError(json?.error ?? json?.message ?? `Error ${res.status}`, res.status);
+    if (typeof json?.reply === "string") onReply(json.reply);
+    return json as T;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      if (!chunk.startsWith("data: ")) continue;
+      const event = JSON.parse(chunk.slice(6)) as { type: string; delta?: string; status?: number; error?: string };
+      if (event.type === "reply" && event.delta) onReply(event.delta);
+      else if (event.type === "error") throw new FunctionError(event.error ?? "Error inesperado", event.status);
+      else if (event.type === "done") {
+        const { type: _type, ...rest } = event;
+        void _type;
+        return rest as T;
+      }
+    }
+  }
+  throw new FunctionError("La conexión con Nova se cortó");
+}
+
+/** `iterate` with Nova's reply streamed token by token (use for op `nova`). */
+export function iterateStream(
+  req: IterateRequest,
+  onReply: ReplyDelta,
+): Promise<{ version?: BoardVersion | null; reply?: string }> {
+  return streamFunction("iterate", req, onReply);
+}
+
+/** `coach` with Nova's reply streamed token by token. */
+export function coachStream(
+  body: { message: string; transcript: { role: "user" | "assistant"; content: string }[]; areas?: string[] },
+  onReply: ReplyDelta,
+): Promise<CoachReply & { fallback?: boolean }> {
+  return streamFunction("coach", body, onReply);
+}

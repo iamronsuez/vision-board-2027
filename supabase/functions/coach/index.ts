@@ -1,9 +1,12 @@
 // Edge Function `coach` — Nova's interview before the board exists (spec §7).
 // Input:  { message, transcript: [{role, content}], areas?: string[] }
 // Output: { reply, ready, ideas: [{area, title, affirmation, prompt, query}] }
+// With `Accept: text/event-stream` the same output arrives as SSE: reply deltas, then `done`
+// (see _shared/stream.ts). Nova's text is streamed with the Vercel AI SDK.
 import { json, preflight } from "../_shared/cors.ts";
+import { sseResponse, wantsStream } from "../_shared/stream.ts";
 import { getUser } from "../_shared/supabase.ts";
-import { coachTurn, type ChatTurn } from "../_shared/nova.ts";
+import { coachTurn, type ChatTurn, type OnReply } from "../_shared/nova.ts";
 import { AREA_EN, AREAS } from "../_shared/types.ts";
 
 const MAX_MESSAGE = 300;
@@ -25,10 +28,13 @@ function fallbackIdeas(areas: string[]) {
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve((req) => {
   const early = preflight(req);
   if (early) return early;
+  return wantsStream(req) ? sseResponse((onReply) => handle(req, onReply)) : handle(req);
+});
 
+async function handle(req: Request, onReply?: OnReply): Promise<Response> {
   try {
     const user = await getUser(req);
     if (!user) return json({ error: "Sesión inválida" }, 401);
@@ -77,7 +83,7 @@ Deno.serve(async (req) => {
     const history = transcript.length && transcript[0].role === "assistant"
       ? [{ role: "user" as const, content: "Hola Nova" }, ...transcript]
       : transcript;
-    const out = await coachTurn([...history, { role: "user", content: userContent }]);
+    const out = await coachTurn([...history, { role: "user", content: userContent }], onReply);
 
     if (!out) {
       // Plan B (spec §7 Guardas): generic reply + template ideas; the UI shows the manual form.
@@ -101,4 +107,4 @@ Deno.serve(async (req) => {
     console.error("coach failed", err);
     return json({ error: err instanceof Error ? err.message : "Error inesperado" }, 500);
   }
-});
+}

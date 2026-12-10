@@ -3,7 +3,8 @@ import { json, preflight } from "../_shared/cors.ts";
 import { adminClient, getUser, type Admin } from "../_shared/supabase.ts";
 import { generateAndStore } from "../_shared/fal.ts";
 import { findPhoto } from "../_shared/photos.ts";
-import { completeIdea, novaPlan } from "../_shared/nova.ts";
+import { completeIdea, novaPlan, type OnReply } from "../_shared/nova.ts";
+import { sseResponse, wantsStream } from "../_shared/stream.ts";
 import {
   AREA_EN,
   composePrompt,
@@ -157,10 +158,15 @@ class Work {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve((req) => {
   const early = preflight(req);
   if (early) return early;
+  // `Accept: text/event-stream` → SSE: Nova's reply deltas (op nova), then `done` with the
+  // usual JSON body ({version, reply?}) or `error` ({status, error}). See _shared/stream.ts.
+  return wantsStream(req) ? sseResponse((onReply) => handle(req, onReply)) : handle(req);
+});
 
+async function handle(req: Request, onReply?: OnReply): Promise<Response> {
   try {
     const user = await getUser(req);
     if (!user) throw new HttpError(401, "Sesión inválida");
@@ -308,7 +314,7 @@ Deno.serve(async (req) => {
         const userTurns = transcript.filter((t: { role?: string }) => t?.role === "user").length;
         if (userTurns >= MAX_NOVA_TURNS)
           throw new HttpError(429, "Nova ya conversó harto en este tablero; sigue con los botones");
-        plan = await novaPlan(layout.ideas, ideaIds, message);
+        plan = await novaPlan(layout.ideas, ideaIds, message, onReply);
         novaReply = plan?.reply ?? "Uy, no pude con eso ahora. Prueba con los estilos o los botones de cada idea.";
         await admin
           .from("boards")
@@ -503,4 +509,4 @@ Deno.serve(async (req) => {
     console.error("iterate failed", err);
     return json({ error: err instanceof Error ? err.message : "Error inesperado" }, 500);
   }
-});
+}

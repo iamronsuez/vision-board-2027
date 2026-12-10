@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AREAS, MODIFIERS, type IterateOp } from "@/lib/board";
-import { FunctionError, iterate, type BoardVersion } from "@/lib/functions";
+import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/functions";
 import { ideasOf, useBoard } from "./use-board";
 import { IdeaCard, type IdeaAction } from "./IdeaCard";
 import { VersionTimeline } from "./VersionTimeline";
@@ -47,13 +47,13 @@ export function BoardView({ boardId }: { boardId: string }) {
       setBusyIdeas(new Set(targets));
     }
     try {
-      const res = (await iterate({
-        board_id: board.id,
-        from_version_id: shown.id,
-        op,
-        idea_ids: ideaIds,
-        args,
-      }));
+      const req = { board_id: board.id, from_version_id: shown.id, op, idea_ids: ideaIds, args };
+      // Nova's reply streams into the bubble token by token while the version is applied.
+      if (op === "nova") setNovaReply("");
+      const res =
+        op === "nova"
+          ? await iterateStream(req, (delta) => setNovaReply((r) => (r ?? "") + delta))
+          : await iterate(req);
       if (res?.version) {
         applyVersion(res.version);
         setBoard((b) => (b ? { ...b, head_version_id: res.version!.id } : b));
@@ -265,7 +265,7 @@ export function BoardView({ boardId }: { boardId: string }) {
             ))}
           </div>
 
-          {novaReply && <Bubble from="assistant">{novaReply}</Bubble>}
+          {(novaReply || (busy && novaReply === "")) && <Bubble from="assistant">{novaReply || "…"}</Bubble>}
           <form
             className="flex gap-2"
             onSubmit={(e) => {

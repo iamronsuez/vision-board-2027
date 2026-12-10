@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AREAS, type IdeaSeed } from "@/lib/board";
-import { coach, ensureSession } from "@/lib/functions";
+import { coachStream, ensureSession } from "@/lib/functions";
 import { defaultIdea } from "./defaults";
 import { createBoard } from "./create-board";
 import { ManualForm } from "./ManualForm";
@@ -23,6 +23,7 @@ export function NovaChat() {
   const [input, setInput] = useState("");
   const [ideas, setIdeas] = useState<IdeaSeed[]>([]);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(""); // Nova's reply as it streams in
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -32,7 +33,7 @@ export function NovaChat() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [transcript, step, busy]);
+  }, [transcript, step, busy, live]);
 
   function toggleArea(a: string) {
     setAreas((prev) =>
@@ -51,10 +52,12 @@ export function NovaChat() {
     setError(null);
     const next = [...history, { role: "user" as const, content: message }];
     setTranscript(next);
+    setLive("");
     try {
+      // The server gives Claude 12 s to start answering and 30 s in total (AI SDK timeouts).
       const res = await Promise.race([
-        coach({ message, transcript: history, areas }),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000)),
+        coachStream({ message, transcript: history, areas }, (delta) => setLive((t) => t + delta)),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 35000)),
       ]);
       if (res.fallback) {
         // Claude unavailable → plan B: manual form.
@@ -77,6 +80,7 @@ export function NovaChat() {
       fallbackToDefaults("Te propongo una idea por área. Edita las frases a tu gusto y creamos tu tablero.");
     } finally {
       setBusy(false);
+      setLive("");
     }
   }
 
@@ -160,7 +164,7 @@ export function NovaChat() {
           </Bubble>
         ))}
 
-      {busy && step !== "areas" && <Bubble from="assistant">…</Bubble>}
+      {busy && (step !== "areas" || live) && <Bubble from="assistant">{live || "…"}</Bubble>}
 
       {step === "chat" && (
         <form
