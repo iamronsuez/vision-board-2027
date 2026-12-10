@@ -1,0 +1,506 @@
+// Edge Function `iterate` — every board operation creates (at most) one new version (spec §6).
+import { json, preflight } from "../_shared/cors.ts";
+import { adminClient, getUser, type Admin } from "../_shared/supabase.ts";
+import { generateAndStore } from "../_shared/fal.ts";
+import { findPhoto } from "../_shared/photos.ts";
+import { completeIdea, novaPlan } from "../_shared/nova.ts";
+import {
+  AREA_EN,
+  composePrompt,
+  MODIFIERS,
+  type Idea,
+  type IdeaSeed,
+  type IterateOp,
+  type Layout,
+  type VersionOp,
+} from "../_shared/types.ts";
+
+const MAX_VERSIONS = 25;
+const MAX_IDEAS = 8;
+const MAX_NOVA_TURNS = 12;
+const MAX_MESSAGE = 300;
+const OPS: IterateOp[] = [
+  "create",
+  "regenerate",
+  "swap_photo",
+  "edit_affirmation",
+  "lock",
+  "restyle",
+  "add_idea",
+  "remove_idea",
+  "nova",
+  "set_head",
+];
+
+type Body = {
+  board_id?: string;
+  from_version_id?: string | null;
+  op?: IterateOp;
+  idea_ids?: string[];
+  args?: Record<string, unknown>;
+};
+
+type VersionRow = {
+  id: string;
+  board_id: string;
+  parent_id: string | null;
+  n: number;
+  op: VersionOp;
+  label: string;
+  modifiers: string[];
+  layout: Layout;
+  status: string;
+  error: string | null;
+  created_at: string;
+};
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+const str = (v: unknown, max: number): string | undefined =>
+  typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+
+function newIdea(seed: IdeaSeed): Idea {
+  return {
+    idea_id: crypto.randomUUID(),
+    area: seed.area,
+    title: seed.title.slice(0, 80),
+    affirmation: seed.affirmation.slice(0, 140),
+    image: { url: null, prompt: seed.prompt, style: [] },
+    photo: {
+      url: null,
+      query: seed.query,
+      page: 1,
+      credit: null,
+      credit_url: null,
+      source: null,
+      license: null,
+    },
+    locked: false,
+    changed: true,
+  };
+}
+
+function parseSeeds(v: unknown): IdeaSeed[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((s) => {
+      const o = (s ?? {}) as Record<string, unknown>;
+      const area = str(o.area, 40);
+      const title = str(o.title, 80);
+      if (!area || !title) return null;
+      const en = AREA_EN[area] ?? area;
+      return {
+        area,
+        title,
+        affirmation: str(o.affirmation, 140) ?? title,
+        prompt: str(o.prompt, 400) ?? `An inspiring, aspirational scene about ${en}: ${title}`,
+        query: str(o.query, 60) ?? en,
+      };
+    })
+    .filter((s): s is IdeaSeed => s !== null);
+}
+
+/** Work collector: runs media jobs in parallel and records failures without breaking the board. */
+class Work {
+  jobs: Promise<void>[] = [];
+  errors: string[] = [];
+  constructor(private admin: Admin, private boardId: string, private n: number) {}
+
+  image(idea: Idea) {
+    const prev = idea.image.url;
+    this.jobs.push(
+      generateAndStore(this.admin, {
+        boardId: this.boardId,
+        ideaId: idea.idea_id,
+        n: this.n,
+        kind: "image",
+        prompt: composePrompt(idea.image),
+      }).then(
+        (url) => {
+          idea.image.url = url;
+        },
+        (err) => {
+          idea.image.url = prev; // keep the parent's image (plan B)
+          this.errors.push(`imagen ${idea.area}: ${err instanceof Error ? err.message : err}`);
+        },
+      ),
+    );
+  }
+
+  photo(idea: Idea, page: number) {
+    this.jobs.push(
+      findPhoto(this.admin, {
+        query: idea.photo.query,
+        page,
+        boardId: this.boardId,
+        ideaId: idea.idea_id,
+        n: this.n,
+        image: idea.image,
+      }).then(
+        (photo) => {
+          idea.photo = photo;
+        },
+        (err) => {
+          // keep the previous photo (or none) — only the page counter stays as it was
+          this.errors.push(`foto ${idea.area}: ${err instanceof Error ? err.message : err}`);
+        },
+      ),
+    );
+  }
+
+  async run() {
+    await Promise.allSettled(this.jobs);
+  }
+}
+
+Deno.serve(async (req) => {
+  const early = preflight(req);
+  if (early) return early;
+
+  try {
+    const user = await getUser(req);
+    if (!user) throw new HttpError(401, "Sesión inválida");
+
+    const body = (await req.json().catch(() => ({}))) as Body;
+    const op = body.op;
+    if (!body.board_id || !op || !OPS.includes(op)) throw new HttpError(400, "board_id y op son obligatorios");
+    const ideaIds = Array.isArray(body.idea_ids) ? body.idea_ids.filter((x) => typeof x === "string") : [];
+    const args = body.args ?? {};
+
+    const admin = adminClient();
+    const { data: board } = await admin.from("boards").select("*").eq("id", body.board_id).maybeSingle();
+    if (!board) throw new HttpError(404, "Tablero no encontrado");
+    if (board.user_id !== user.id) throw new HttpError(403, "Este tablero no es tuyo");
+
+    // ---- set_head: "Volver" only moves the head, never creates a version.
+    if (op === "set_head") {
+      const versionId = str(args.version_id, 64);
+      const { data: v } = await admin
+        .from("board_versions")
+        .select("*")
+        .eq("id", versionId ?? "")
+        .eq("board_id", board.id)
+        .maybeSingle();
+      if (!v) throw new HttpError(404, "Versión no encontrada");
+      await admin.from("boards").update({ head_version_id: v.id }).eq("id", board.id);
+      return json({ version: v });
+    }
+
+    // ---- 1. version cap
+    const { count } = await admin
+      .from("board_versions")
+      .select("id", { count: "exact", head: true })
+      .eq("board_id", board.id);
+    if ((count ?? 0) >= MAX_VERSIONS) throw new HttpError(429, "Llegaste al máximo de 25 versiones");
+
+    // ---- 2. parent = from_version_id or current head
+    let parent: VersionRow | null = null;
+    if (op === "create") {
+      if ((count ?? 0) > 0) throw new HttpError(409, "El tablero ya fue creado");
+    } else {
+      const parentId = body.from_version_id ?? board.head_version_id;
+      if (!parentId) throw new HttpError(409, "El tablero aún no tiene versiones");
+      const { data } = await admin
+        .from("board_versions")
+        .select("*")
+        .eq("id", parentId)
+        .eq("board_id", board.id)
+        .maybeSingle();
+      if (!data) throw new HttpError(404, "Versión de origen no encontrada");
+      parent = data as VersionRow;
+      if (parent.status === "pending") throw new HttpError(409, "Esa versión aún se está generando");
+    }
+
+    // ---- 3. copy layout + modifiers, reset `changed`
+    const layout: Layout = parent ? structuredClone(parent.layout) : { ideas: [] };
+    layout.ideas.forEach((i) => (i.changed = false));
+    let modifiers: string[] = parent ? [...parent.modifiers] : [];
+    const byId = new Map(layout.ideas.map((i) => [i.idea_id, i]));
+    // Targets for per-idea ops: explicit ids (unlocked only) or every unlocked idea.
+    const targets = (ids = ideaIds) =>
+      (ids.length ? ids.map((id) => byId.get(id)).filter((i): i is Idea => !!i) : layout.ideas).filter(
+        (i) => !i.locked,
+      );
+
+    // ---- validate op args and pre-compute anything that may fail *before* creating a version
+    let label = "";
+    let novaReply: string | null = null;
+    let plan: Awaited<ReturnType<typeof novaPlan>> = null;
+    let addSeed: IdeaSeed | null = null;
+    let createSeeds: IdeaSeed[] = [];
+
+    switch (op) {
+      case "create": {
+        createSeeds = parseSeeds(args.ideas);
+        if (createSeeds.length < 1 || createSeeds.length > MAX_IDEAS)
+          throw new HttpError(400, "Necesitas entre 1 y 8 ideas");
+        label = "Primer tablero";
+        break;
+      }
+      case "regenerate": {
+        const mod = str(args.modifier, 40);
+        if (mod && !MODIFIERS[mod]) throw new HttpError(400, "Estilo no permitido");
+        if (!targets().length) throw new HttpError(400, "No hay ideas sin fijar para regenerar");
+        label = mod ? `regenerar · ${mod}` : "regenerar";
+        break;
+      }
+      case "restyle": {
+        const mod = str(args.modifier, 40);
+        if (!mod || !MODIFIERS[mod]) throw new HttpError(400, "Estilo no permitido");
+        if (!targets().length) throw new HttpError(400, "No hay ideas sin fijar");
+        label = mod;
+        break;
+      }
+      case "swap_photo":
+        if (!targets().length) throw new HttpError(400, "No hay ideas sin fijar");
+        label = targets().length > 1 ? "otras fotos" : "otra foto";
+        break;
+      case "edit_affirmation": {
+        const text = str(args.text, 140);
+        if (!text) throw new HttpError(400, "Falta el texto");
+        if (targets().length !== 1 && ideaIds.length !== 1) throw new HttpError(400, "Edita una idea a la vez");
+        if (!targets().length) throw new HttpError(400, "Esa idea está fijada");
+        label = "frase editada";
+        break;
+      }
+      case "lock": {
+        if (typeof args.locked !== "boolean") throw new HttpError(400, "args.locked debe ser true o false");
+        if (!ideaIds.some((id) => byId.has(id))) throw new HttpError(400, "Indica qué ideas fijar");
+        label = args.locked ? "fijar" : "soltar";
+        break;
+      }
+      case "add_idea": {
+        if (layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, "Máximo 8 ideas por tablero");
+        const area = str(args.area, 40);
+        if (!area) throw new HttpError(400, "Falta el área");
+        const title = str(args.title, 80);
+        const seed = await completeIdea(area, title, layout.ideas);
+        const en = AREA_EN[area] ?? area;
+        addSeed = seed
+          ? { ...seed, area }
+          : {
+              area,
+              title: title ?? `Mi ${area.toLowerCase()} en 2027`,
+              affirmation: title ?? `Hago crecer mi ${area.toLowerCase()} cada día`,
+              prompt: `An inspiring, aspirational scene about ${en}${title ? `: ${title}` : ""}`,
+              query: en,
+            };
+        label = `+ ${area}`;
+        break;
+      }
+      case "remove_idea": {
+        const t = targets();
+        if (!ideaIds.length || !t.length) throw new HttpError(400, "Indica ideas sin fijar para quitar");
+        if (layout.ideas.length - t.length < 1) throw new HttpError(400, "El tablero necesita al menos una idea");
+        label = t.length > 1 ? `quitar ${t.length}` : `quitar ${t[0].area}`;
+        break;
+      }
+      case "nova": {
+        const message = str(args.message, MAX_MESSAGE + 1);
+        if (!message) throw new HttpError(400, "Escríbele algo a Nova");
+        if (message.length > MAX_MESSAGE) throw new HttpError(400, "Máximo 300 caracteres");
+        // Turn cap: user turns in coach_transcript (interview + every nova message) per board.
+        const transcript = Array.isArray(board.coach_transcript) ? board.coach_transcript : [];
+        const userTurns = transcript.filter((t: { role?: string }) => t?.role === "user").length;
+        if (userTurns >= MAX_NOVA_TURNS)
+          throw new HttpError(429, "Nova ya conversó harto en este tablero; sigue con los botones");
+        plan = await novaPlan(layout.ideas, ideaIds, message);
+        novaReply = plan?.reply ?? "Uy, no pude con eso ahora. Prueba con los estilos o los botones de cada idea.";
+        await admin
+          .from("boards")
+          .update({
+            coach_transcript: [
+              ...transcript,
+              { role: "user", content: message },
+              { role: "assistant", content: novaReply },
+            ],
+          })
+          .eq("id", board.id);
+        const hasChanges =
+          !!plan &&
+          (plan.changes.length > 0 || plan.add_ideas.length > 0 || plan.remove_idea_ids.length > 0);
+        if (!hasChanges) return json({ version: null, reply: novaReply });
+        label = (plan!.label || "Nova").slice(0, 30);
+        if (!label.toLowerCase().startsWith("nova")) label = `Nova: ${label}`.slice(0, 30);
+        break;
+      }
+    }
+
+    // ---- 4. insert pending version (next n) and point head to it — the wall sees it arrive
+    let version: VersionRow | null = null;
+    for (let attempt = 0; attempt < 3 && !version; attempt++) {
+      const { data: last } = await admin
+        .from("board_versions")
+        .select("n")
+        .eq("board_id", board.id)
+        .order("n", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const n = (last?.n ?? 0) + 1;
+      const { data, error } = await admin
+        .from("board_versions")
+        .insert({
+          board_id: board.id,
+          parent_id: parent?.id ?? null,
+          n,
+          op,
+          label,
+          modifiers,
+          layout,
+          status: "pending",
+        })
+        .select("*")
+        .single();
+      if (!error) version = data as VersionRow;
+      else if (error.code !== "23505") throw new Error(error.message);
+    }
+    if (!version) throw new HttpError(409, "Otra iteración se cruzó; intenta de nuevo");
+    await admin.from("boards").update({ head_version_id: version.id }).eq("id", board.id);
+
+    let done: VersionRow;
+    try {
+      // ---- 5. run only what the op touches, in parallel; never touch locked ideas
+      const work = new Work(admin, board.id, version.n);
+      const touched = new Set<Idea>();
+
+      switch (op) {
+        case "create": {
+          layout.ideas = createSeeds.map(newIdea);
+          for (const idea of layout.ideas) {
+            touched.add(idea);
+            work.image(idea);
+            work.photo(idea, 1);
+          }
+          break;
+        }
+        case "regenerate":
+        case "restyle": {
+          const mod = str(args.modifier, 40);
+          for (const idea of targets()) {
+            if (mod && !idea.image.style.includes(mod)) idea.image.style.push(mod);
+            touched.add(idea);
+            work.image(idea);
+          }
+          if (op === "restyle" && mod && !modifiers.includes(mod)) modifiers = [...modifiers, mod];
+          break;
+        }
+        case "swap_photo":
+          for (const idea of targets()) {
+            touched.add(idea);
+            work.photo(idea, (idea.photo.page ?? 1) + 1);
+          }
+          break;
+        case "edit_affirmation": {
+          const idea = targets()[0];
+          idea.affirmation = str(args.text, 140)!;
+          touched.add(idea);
+          break;
+        }
+        case "lock":
+          for (const id of ideaIds) {
+            const idea = byId.get(id);
+            if (!idea) continue;
+            idea.locked = args.locked as boolean;
+            touched.add(idea);
+          }
+          break;
+        case "add_idea": {
+          const idea = newIdea(addSeed!);
+          layout.ideas.push(idea);
+          touched.add(idea);
+          work.image(idea);
+          work.photo(idea, 1);
+          break;
+        }
+        case "remove_idea": {
+          const drop = new Set(targets().map((i) => i.idea_id));
+          layout.ideas = layout.ideas.filter((i) => !drop.has(i.idea_id));
+          break;
+        }
+        case "nova": {
+          const p = plan!;
+          for (const ch of p.changes) {
+            const idea = byId.get(ch.idea_id);
+            if (!idea || idea.locked) continue;
+            let regen = ch.regenerate;
+            if (ch.prompt && ch.prompt.trim() && ch.prompt !== idea.image.prompt) {
+              idea.image.prompt = ch.prompt.trim().slice(0, 400);
+              regen = true;
+            }
+            const drop = new Set((ch.style_remove ?? []).map((x) => x.trim()));
+          if (drop.size) {
+            const kept = idea.image.style.filter((st) => !drop.has(st));
+            if (kept.length !== idea.image.style.length) {
+              idea.image.style = kept;
+              regen = true;
+            }
+          }
+          for (const s of ch.style_add ?? []) {
+              const st = s.trim().slice(0, 40);
+              if (st && !idea.image.style.includes(st)) {
+                idea.image.style.push(st);
+                regen = true;
+              }
+            }
+            if (ch.affirmation && ch.affirmation.trim()) {
+              idea.affirmation = ch.affirmation.trim().slice(0, 140);
+              touched.add(idea);
+            }
+            if (regen) {
+              touched.add(idea);
+              work.image(idea);
+            }
+            if (ch.swap_photo) {
+              touched.add(idea);
+              work.photo(idea, (idea.photo.page ?? 1) + 1);
+            }
+          }
+          const drop = new Set(p.remove_idea_ids.filter((id) => byId.get(id) && !byId.get(id)!.locked));
+          if (layout.ideas.length - drop.size >= 1) layout.ideas = layout.ideas.filter((i) => !drop.has(i.idea_id));
+          for (const raw of parseSeeds(p.add_ideas)) {
+            if (layout.ideas.length >= MAX_IDEAS) break;
+            const idea = newIdea(raw);
+            layout.ideas.push(idea);
+            touched.add(idea);
+            work.image(idea);
+            work.photo(idea, 1);
+          }
+          break;
+        }
+      }
+
+      await work.run();
+
+      // ---- 6. mark changed, finish the version
+      for (const idea of touched) idea.changed = true;
+      const errorText = work.errors.length ? work.errors.join(" · ").slice(0, 1000) : null;
+      const { data: finished, error: updErr } = await admin
+        .from("board_versions")
+        .update({ layout, modifiers, status: "done", error: errorText })
+        .eq("id", version.id)
+        .select("*")
+        .single();
+      if (updErr) throw new Error(updErr.message);
+      done = finished as VersionRow;
+
+    } catch (err) {
+      // Never leave a version stuck in `pending`.
+      await admin
+        .from("board_versions")
+        .update({ status: "error", error: err instanceof Error ? err.message : String(err) })
+        .eq("id", version.id);
+      throw err;
+    }
+
+    // ---- 7. respond
+    return json(novaReply !== null ? { version: done, reply: novaReply } : { version: done });
+  } catch (err) {
+    if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    console.error("iterate failed", err);
+    return json({ error: err instanceof Error ? err.message : "Error inesperado" }, 500);
+  }
+});

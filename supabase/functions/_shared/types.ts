@@ -1,0 +1,109 @@
+// Deno mirror of lib/board.ts (docs/vision-board-spec.md §3, §6). Keep both in sync.
+
+export const AREAS = [
+  "Salud",
+  "Viajes",
+  "Carrera",
+  "Amor y familia",
+  "Aprendizaje",
+  "Hogar",
+  "Creatividad",
+  "Finanzas",
+] as const;
+export type Area = (typeof AREAS)[number];
+
+/** Spanish chip label → English prompt suffix (whitelist). */
+export const MODIFIERS: Record<string, string> = {
+  "más cálido": "warm golden tones",
+  acuarela: "watercolor painting",
+  cinematográfico: "cinematic lighting, film still",
+  minimalista: "minimalist, clean composition",
+  vibrante: "vibrant saturated colors",
+  nocturno: "night scene, city lights",
+};
+export type Modifier = keyof typeof MODIFIERS;
+
+export type IdeaImage = { url: string | null; prompt: string; style: string[] };
+
+export type IdeaPhoto = {
+  url: string | null;
+  query: string;
+  page: number;
+  credit: string | null;
+  credit_url: string | null;
+  source: "unsplash" | "openverse" | "flux" | null;
+  license?: string | null;
+  /** Link to the photo page (Unsplash links.html / Openverse foreign_landing_url), with utm params. */
+  source_url?: string | null;
+};
+
+export type Idea = {
+  idea_id: string;
+  area: string;
+  title: string;
+  affirmation: string;
+  image: IdeaImage;
+  photo: IdeaPhoto;
+  locked: boolean;
+  changed: boolean;
+};
+
+export type Layout = { ideas: Idea[] };
+
+export type VersionOp =
+  | "create"
+  | "regenerate"
+  | "swap_photo"
+  | "edit_affirmation"
+  | "lock"
+  | "restyle"
+  | "add_idea"
+  | "remove_idea"
+  | "nova";
+
+export type IterateOp = VersionOp | "set_head";
+
+/** Idea seed produced by Nova (coach) or the manual form. */
+export type IdeaSeed = {
+  area: string;
+  title: string;
+  affirmation: string;
+  prompt: string;
+  query: string;
+};
+
+export type IterateRequest = {
+  board_id: string;
+  from_version_id?: string | null;
+  op: IterateOp;
+  idea_ids?: string[];
+  args?: Record<string, unknown>;
+};
+
+export type CoachReply = {
+  reply: string;
+  ready: boolean;
+  ideas: IdeaSeed[];
+};
+
+/** English hint per area, used for fallback image prompts / photo queries. */
+export const AREA_EN: Record<string, string> = {
+  Salud: "health and wellbeing",
+  Viajes: "travel and adventure",
+  Carrera: "career and work",
+  "Amor y familia": "love and family",
+  Aprendizaje: "learning and growth",
+  Hogar: "home",
+  Creatividad: "creativity and art",
+  Finanzas: "financial freedom",
+};
+
+/** Compose the FLUX prompt for an idea (spec §6 step 5). */
+export function composePrompt(image: IdeaImage, suffix?: string): string {
+  const styles = image.style.map((s) => MODIFIERS[s] ?? s).filter(Boolean);
+  const parts = [image.prompt.trim().replace(/\.$/, "")];
+  if (styles.length) parts.push(`Style: ${styles.join(", ")}`);
+  if (suffix) parts.push(suffix);
+  parts.push("No text, no letters, no logos");
+  return parts.join(". ") + ".";
+}

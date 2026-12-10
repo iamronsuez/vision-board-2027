@@ -1,0 +1,126 @@
+// Nova — Claude calls for the coach interview, the `nova` plan and `add_idea` completion (spec §7).
+import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
+import { betaZodOutputFormat } from "npm:@anthropic-ai/sdk@1.19.0/helpers/beta/zod";
+import { z } from "npm:zod@4";
+import type { Idea } from "./types.ts";
+
+const MODEL = "claude-opus-5-5";
+const TIMEOUT_MS = 12_000;
+
+export const SYSTEM_PROMPT = `Eres Nova, una guía cálida y cercana que ayuda a personas en Santiago a imaginar sus ideas para 2027 y a iterar su vision board. Responde en español de Chile, tuteando, con entusiasmo y en máximo dos frases. Sin emojis ni signos de exclamación dobles. Cambia solo lo que la persona pide y respeta las piezas fijadas. Las afirmaciones van en presente y primera persona ("Cruzo la meta de mi primera maratón"). Los prompts de imagen van en inglés, visuales, sin texto, marcas ni personas reales. Las búsquedas de fotos (query) van en inglés, de 2 a 4 palabras concretas. Si la meta es dañina o trata de otra persona sin su consentimiento, redirígela con cortesía.`;
+
+const IdeaSeedSchema = z.object({
+  area: z.string().describe("Una de: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas"),
+  title: z.string().describe("La meta, corta (máx. 60 caracteres)"),
+  affirmation: z.string().describe("Afirmación en presente y primera persona (máx. 90 caracteres)"),
+  prompt: z.string().describe("Prompt de imagen en inglés, visual, sin texto ni personas reales"),
+  query: z.string().describe("Búsqueda de foto en inglés, 2 a 4 palabras"),
+});
+export type IdeaSeedOut = z.infer<typeof IdeaSeedSchema>;
+
+export const CoachReplySchema = z.object({
+  reply: z.string().describe("Máximo dos frases, tuteando"),
+  ready: z.boolean().describe("true cuando las ideas están listas para crear el tablero"),
+  ideas: z.array(IdeaSeedSchema).describe("Una idea por área elegida"),
+});
+export type CoachReplyOut = z.infer<typeof CoachReplySchema>;
+
+export const NovaPlanSchema = z.object({
+  reply: z.string().describe("Máximo dos frases, tuteando"),
+  label: z.string().describe("Etiqueta corta para la línea de tiempo, máx. 30 caracteres, p. ej. 'Nova: más luz'"),
+  changes: z.array(
+    z.object({
+      idea_id: z.string(),
+      prompt: z.string().nullable().describe("Nuevo prompt de imagen en inglés, o null si no cambia"),
+      style_add: z.array(z.string()).describe("Estilos a añadir. Preferir: más cálido, acuarela, cinematográfico, minimalista, vibrante, nocturno"),
+      style_remove: z.array(z.string()).describe("Estilos actuales de la idea que ya no calzan con el pedido (p. ej. quitar 'nocturno' si pide amanecer)"),
+      regenerate: z.boolean().describe("Regenerar la imagen aunque el prompt no cambie"),
+      swap_photo: z.boolean().describe("Buscar otra foto real"),
+      affirmation: z.string().nullable().describe("Nueva afirmación, o null si no cambia"),
+    }),
+  ),
+  add_ideas: z.array(IdeaSeedSchema),
+  remove_idea_ids: z.array(z.string()),
+});
+export type NovaPlan = z.infer<typeof NovaPlanSchema>;
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+let client: Anthropic | null = null;
+function anthropic(): Anthropic {
+  client ??= new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
+  return client;
+}
+
+/**
+ * One structured call to Claude. Returns null on refusal, unparsable output, timeout or
+ * API error — callers fall back to the plain chips/buttons (spec §7 "Guardas").
+ * Server-side refusal fallbacks are enabled (beta server-side-fallback-2026-07-01, "default").
+ */
+async function ask<T extends z.ZodType>(
+  schema: T,
+  messages: ChatTurn[],
+  maxTokens = 2000,
+): Promise<z.infer<T> | null> {
+  try {
+    const res = await anthropic().beta.messages.parse(
+      {
+        model: MODEL,
+        max_tokens: maxTokens,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: betaZodOutputFormat(schema) },
+        system: SYSTEM_PROMPT,
+        messages,
+      },
+      { timeout: TIMEOUT_MS, maxRetries: 0 },
+    );
+    if (res.stop_reason === "refusal" || !res.parsed_output) return null;
+    return res.parsed_output as z.infer<T>;
+  } catch (err) {
+    console.error("nova: claude call failed", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** Coach interview turn. */
+export function coachTurn(messages: ChatTurn[]): Promise<CoachReplyOut | null> {
+  return ask(CoachReplySchema, messages, 3000);
+}
+
+/** Plan for `op: "nova"`: Claude sees every idea, the current selection and the message. */
+export function novaPlan(ideas: Idea[], selectedIds: string[], message: string): Promise<NovaPlan | null> {
+  const board = ideas.map((i) => ({
+    idea_id: i.idea_id,
+    area: i.area,
+    title: i.title,
+    affirmation: i.affirmation,
+    prompt: i.image.prompt,
+    styles: i.image.style,
+    photo_query: i.photo.query,
+    locked: i.locked,
+  }));
+  const content = [
+    "Tablero actual (JSON):",
+    JSON.stringify(board),
+    selectedIds.length
+      ? `Ideas seleccionadas en la interfaz: ${JSON.stringify(selectedIds)}. Si el mensaje no nombra otras ideas, toca solo estas.`
+      : "No hay ideas seleccionadas: decide qué ideas toca el mensaje (todas si pide un cambio global).",
+    "Nunca incluyas en changes ni en remove_idea_ids ideas con locked=true.",
+    "El tablero tiene entre 1 y 8 ideas en total. Para añadir ideas usa add_ideas; para quitarlas usa remove_idea_ids.",
+    `Mensaje de la persona: ${message}`,
+  ].join("\n");
+  return ask(NovaPlanSchema, [{ role: "user", content }]);
+}
+
+/** Completes a new idea for `add_idea` (Nova proposes title/affirmation/prompt/query). */
+export async function completeIdea(area: string, title: string | undefined, existing: Idea[]): Promise<IdeaSeedOut | null> {
+  const content = [
+    `Propón UNA idea nueva para el área "${area}" de un vision board 2027.`,
+    title ? `La persona la describe así: ${title}` : "La persona no dio detalles: propón algo inspirador y concreto.",
+    `Ideas que ya tiene (no repitas): ${JSON.stringify(existing.map((i) => `${i.area}: ${i.title}`))}`,
+    "En reply escribe una frase corta. ready=true. Devuelve exactamente una idea en ideas.",
+  ].join("\n");
+  const out = await ask(CoachReplySchema, [{ role: "user", content }], 1500);
+  return out?.ideas?.[0] ?? null;
+}
