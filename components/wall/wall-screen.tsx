@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   BOARD_COLUMNS,
   VERSION_COLUMNS,
+  ideasOf,
   lineage,
   tickerText,
   type BoardRow,
@@ -157,40 +158,61 @@ export function WallScreen() {
 
   const { cols, rows } = gridShape(cards.length);
 
+  // Ideas on the wall = ideas in every board's current head (falls back to 0 until loaded).
+  const ideaCount = useMemo(() => {
+    let n = 0;
+    for (const b of boards.values()) {
+      const head = b.head_version_id ? versions.get(b.head_version_id) : undefined;
+      n += ideasOf(head).length;
+    }
+    return n;
+  }, [boards, versions]);
+
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--wall)] text-[var(--on-wall)] [color-scheme:dark]">
+    <div
+      className="fixed inset-0 flex flex-col overflow-hidden text-[#2A1E16] [color-scheme:light]"
+      style={{
+        background:
+          "radial-gradient(rgba(0,0,0,.09) 1px, transparent 1.6px) 0 0 / 7px 7px, radial-gradient(ellipse at 50% 40%, #C49770 0%, #B98A5E 55%, #A97B51 100%)",
+      }}
+    >
       <style>{`
         @keyframes wall-fade-in { from { opacity: 0 } to { opacity: 1 } }
         .wall-fade-in { animation: wall-fade-in 1.2s ease-out both }
         @keyframes wall-marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
         .wall-marquee { animation: wall-marquee 60s linear infinite }
-        @media (prefers-reduced-motion: reduce) { .wall-fade-in, .wall-marquee { animation: none } }
+        @keyframes wall-pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+        .wall-pulse { animation: wall-pulse 1.6s ease-in-out infinite }
+        @media (prefers-reduced-motion: reduce) { .wall-fade-in, .wall-marquee, .wall-pulse { animation: none } }
       `}</style>
-      <div className="grid min-h-0 flex-1 grid-cols-[1fr_280px] gap-6 px-7 pt-6">
+      <div className="grid min-h-0 flex-1 grid-cols-[1fr_300px] gap-10 px-10 pt-7">
         <section className="flex min-h-0 flex-col">
-          <h1 className="font-display text-[44px] font-semibold leading-[48px]">Santiago sueña 2027</h1>
-          <div className="mb-4 mt-2 flex items-center gap-3 text-[15px]">
+          <h1 className="font-hand text-[64px] leading-[60px] text-[#2A1E16]">Santiago sueña 2027</h1>
+          <div className="mb-6 mt-2 flex items-center gap-3 text-[16px] font-medium">
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                live ? "bg-[var(--cordillera-soft)] text-[var(--cordillera)]" : "bg-[#3D3128] text-[#C2AE9C]"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[13px] font-semibold ${
+                live ? "bg-[rgba(255,255,255,.9)] text-[#221A14]" : "bg-[rgba(255,255,255,.55)] text-[#6B5747]"
               }`}
             >
-              {live ? "● En vivo" : "○ Conectando…"}
+              <span className={`h-2 w-2 rounded-full ${live ? "wall-pulse bg-[#E2765C]" : "bg-[#9C8B7E]"}`} />
+              {live ? "En vivo" : "Conectando…"}
             </span>
             <span>
-              {boards.size} {boards.size === 1 ? "sueño" : "sueños"} · {iterations}{" "}
-              {iterations === 1 ? "iteración" : "iteraciones"}
+              {plural(boards.size, "tablero", "tableros")} · {plural(ideaCount, "idea", "ideas")} ·{" "}
+              {plural(iterations, "iteración", "iteraciones")}
             </span>
           </div>
           {cards.length === 0 ? (
-            <div className="grid flex-1 place-items-center rounded-[22px] border border-dashed border-[#3D3128] text-center">
-              <p className="font-display text-3xl text-[#C2AE9C]">
-                Escanea el QR y crea el primer sueño de la sala
+            <div className="grid flex-1 place-items-center rounded-[20px] border-2 border-dashed border-[rgba(42,30,22,.25)] text-center">
+              <p className="font-hand text-[44px] text-[rgba(42,30,22,.7)]">
+                Escanea el QR y clava el primer sueño de la sala
               </p>
             </div>
           ) : (
             <div
-              className="grid min-h-0 flex-1 gap-4 pb-4"
+              className="grid min-h-0 flex-1 gap-x-8 gap-y-9 px-2 pb-6 pt-3"
               style={{
                 gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -199,6 +221,7 @@ export function WallScreen() {
               {cards.map(({ board, head, strip }) => (
                 <WallCard
                   key={board.id}
+                  id={board.id}
                   name={board.display_name}
                   head={head}
                   strip={strip}
@@ -208,7 +231,9 @@ export function WallScreen() {
             </div>
           )}
         </section>
-        <QrPanel />
+        <div className="pt-6">
+          <QrPanel />
+        </div>
       </div>
       <Ticker items={ticker} />
     </div>

@@ -1,20 +1,28 @@
 import type { Idea } from "@/lib/board";
 import { ideaSrc } from "./data";
 
-const FALLBACK = ["var(--terracota)", "var(--mostaza)", "var(--cordillera)", "#4A2A21", "#183C3B"];
+const FALLBACK = ["#E2765C", "#F1ECE7", "#D9C2AA", "#C9A27E", "#EFEAE5"];
 
-/** Collage thumbnail: first idea 2×2, the rest fill a dense 3-column grid. */
-export function MiniMosaic({ ideas, className = "" }: { ideas: Idea[]; className?: string }) {
+/** Collage thumbnail: first idea 2×2, the rest fill a dense grid. `radius` overrides the corner rounding. */
+export function MiniMosaic({
+  ideas,
+  className = "",
+  radius = 10,
+}: {
+  ideas: Idea[];
+  className?: string;
+  radius?: number;
+}) {
   // ≤3 ideas: 3×2 grid (hero + 2). 4+: 4×2 grid (hero + up to 4).
   const cols = ideas.length <= 3 ? 3 : 4;
   const shown = ideas.slice(0, cols === 3 ? 3 : 5);
   if (shown.length === 0) {
-    return <div className={`h-full w-full rounded-[10px] bg-[#2A211A] ${className}`} />;
+    return <div className={`h-full w-full bg-[#F1ECE7] ${className}`} style={{ borderRadius: radius }} />;
   }
   return (
     <div
-      className={`grid h-full w-full grid-rows-2 gap-[3px] overflow-hidden rounded-[10px] ${className}`}
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoFlow: "dense" }}
+      className={`grid h-full w-full grid-rows-2 gap-[3px] overflow-hidden ${className}`}
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoFlow: "dense", borderRadius: radius }}
     >
       {shown.map((idea, i) => {
         const wide = cols === 4 && shown.length === 4 && i === 3; // fill the last row when 4 ideas
@@ -36,13 +44,13 @@ export function MiniMosaic({ ideas, className = "" }: { ideas: Idea[]; className
   );
 }
 
-/** Tiny square thumbnail of a version (its first idea). */
+/** Tiny square thumbnail of a version (its first idea). The current one gets a coral outline. */
 export function VersionThumb({ ideas, current }: { ideas: Idea[]; current: boolean }) {
   const src = ideaSrc(ideas[0]);
   return (
     <span
-      className={`block h-7 w-7 overflow-hidden rounded-[4px] bg-[#3D3128] ${
-        current ? "opacity-100 outline outline-2 outline-offset-1 outline-[var(--on-wall)]" : "opacity-80"
+      className={`block h-7 w-7 overflow-hidden rounded-[3px] bg-[#F1ECE7] ${
+        current ? "opacity-100 outline outline-2 outline-offset-1 outline-[#E2765C]" : "opacity-75"
       }`}
     >
       {src && (
