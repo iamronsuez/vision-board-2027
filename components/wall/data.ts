@@ -63,6 +63,8 @@ export function tickerText(name: string, v: Pick<VersionRow, "op" | "label">): s
       return `${name} añadió una idea`;
     case "remove_idea":
       return `${name} quitó una idea`;
+    case "upload":
+      return `${name} subió una foto suya`;
     default:
       return label ? `${name}: ${label}` : `${name} iteró su tablero`;
   }

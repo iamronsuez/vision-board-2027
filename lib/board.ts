@@ -24,7 +24,13 @@ export const MODIFIERS: Record<string, string> = {
 };
 export type Modifier = keyof typeof MODIFIERS;
 
-export type IdeaImage = { url: string | null; prompt: string; style: string[] };
+export type IdeaImage = {
+  url: string | null;
+  prompt: string;
+  style: string[];
+  /** true when url is a photo the owner uploaded (not FLUX). */
+  uploaded?: boolean;
+};
 
 export type IdeaPhoto = {
   url: string | null;
@@ -58,7 +64,8 @@ export type VersionOp =
   | "restyle"
   | "add_idea"
   | "remove_idea"
-  | "nova";
+  | "nova"
+  | "upload";
 
 export type IterateOp = VersionOp | "set_head";
 

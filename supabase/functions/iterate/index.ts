@@ -1,14 +1,15 @@
 // Edge Function `iterate` — every board operation creates (at most) one new version (spec §6).
 import { json, preflight } from "../_shared/cors.ts";
 import { Timing } from "../_shared/timing.ts";
-import { adminClient, getUser, type Admin } from "../_shared/supabase.ts";
+import { adminClient, getUser, publicStorageUrl, type Admin } from "../_shared/supabase.ts";
 import { generateAndStore } from "../_shared/fal.ts";
 import { findPhoto } from "../_shared/photos.ts";
-import { background, ingest } from "../_shared/library.ts";
-import { completeIdea, novaPlan, type OnReply } from "../_shared/nova.ts";
+import { background, ingest, visionUrl } from "../_shared/library.ts";
+import { completeIdea, describeImage, novaPlan, type OnReply } from "../_shared/nova.ts";
 import { sseResponse, wantsStream } from "../_shared/stream.ts";
 import {
   AREA_EN,
+  AREAS,
   composePrompt,
   MODIFIERS,
   type Idea,
@@ -32,6 +33,7 @@ const OPS: IterateOp[] = [
   "add_idea",
   "remove_idea",
   "nova",
+  "upload",
   "set_head",
 ];
 
@@ -139,6 +141,7 @@ class Work {
       }).then(
         (url) => {
           idea.image.url = url;
+          delete idea.image.uploaded;
           this.onProgress?.();
           // Catalogue our own generation in the library (kind "generated"), in the background.
           background(
@@ -279,6 +282,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
     let plan: Awaited<ReturnType<typeof novaPlan>> = null;
     let addSeed: IdeaSeed | null = null;
     let createSeeds: IdeaSeed[] = [];
+    let upload: { url: string; target: Idea | null; seed: IdeaSeed | null } | null = null;
 
     switch (op) {
       case "create": {
@@ -344,6 +348,39 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         if (!ideaIds.length || !t.length) throw new HttpError(400, "Indica ideas sin fijar para quitar");
         if (layout.ideas.length - t.length < 1) throw new HttpError(400, "El tablero necesita al menos una idea");
         label = t.length > 1 ? `quitar ${t.length}` : `quitar ${t[0].area}`;
+        break;
+      }
+      case "upload": {
+        // The browser uploads straight to Storage (uploads/<uid>/…); we only accept paths in
+        // the caller's own folder and look at the photo before it reaches the public wall.
+        const path = str(args.path, 200);
+        if (!path || !new RegExp(`^${user.id}/[A-Za-z0-9_-]{6,80}\\.(jpg|png|webp)$`).test(path))
+          throw new HttpError(400, "Sube la foto desde la app");
+        const target = ideaIds.length ? (targets()[0] ?? null) : null;
+        if (ideaIds.length && !target) throw new HttpError(400, "Esa idea está fijada");
+        if (!target && layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, "Máximo 8 ideas por tablero");
+        const url = publicStorageUrl("uploads", path);
+        timing.mark("pre_llm");
+        const traits = await describeImage(visionUrl(url));
+        if (!traits) throw new HttpError(422, "No pude ver la foto; prueba con otra (JPG o PNG)");
+        if (!traits.usable) throw new HttpError(422, "Esa foto no sirve para el muro (mucho texto o contenido no apto)");
+        let seed: IdeaSeed | null = null;
+        if (!target) {
+          const area = (AREAS as readonly string[]).includes(String(args.area))
+            ? String(args.area)
+            : (AREAS as readonly string[]).includes(traits.area) ? traits.area : "Creatividad";
+          const title = str(args.title, 80);
+          const out = await completeIdea(area, title ?? `Una foto propia que muestra: ${traits.caption}`, layout.ideas);
+          seed = {
+            area,
+            title: title ?? out?.title ?? `Mi ${area.toLowerCase()} en 2027`,
+            affirmation: out?.affirmation ?? title ?? "Esto es lo que viene",
+            prompt: traits.caption,
+            query: traits.tags.slice(0, 3).join(" ") || (AREA_EN[area] ?? area),
+          };
+        }
+        upload = { url, target, seed };
+        label = target ? `tu foto · ${target.area}` : `+ tu foto · ${seed!.area}`;
         break;
       }
       case "nova": {
@@ -479,6 +516,15 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         case "remove_idea": {
           const drop = new Set(targets().map((i) => i.idea_id));
           layout.ideas = layout.ideas.filter((i) => !drop.has(i.idea_id));
+          break;
+        }
+        case "upload": {
+          const u = upload!;
+          const idea = u.target ?? newIdea(u.seed!);
+          if (!u.target) layout.ideas.push(idea);
+          idea.image.url = u.url;
+          idea.image.uploaded = true;
+          touched.add(idea);
           break;
         }
         case "nova": {

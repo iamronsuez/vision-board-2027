@@ -14,6 +14,7 @@ export type IdeaAction =
   | { op: "regenerate" }
   | { op: "restyle"; modifier: string }
   | { op: "swap_photo" }
+  | { op: "upload" }
   | { op: "edit_affirmation"; text: string }
   | { op: "lock"; locked: boolean }
   | { op: "remove_idea" };
@@ -231,6 +232,9 @@ export function IdeaCard({
                 <Tb label="Otra foto" onClick={() => act({ op: "swap_photo" })}>
                   ⇄
                 </Tb>
+                <Tb label="Usar mi foto" onClick={() => act({ op: "upload" })}>
+                  📷
+                </Tb>
                 <Tb label="Editar frase" onClick={() => setEditing(true)}>
                   ✎
                 </Tb>
@@ -413,6 +417,9 @@ function ActionSheet({
             )}
             <button type="button" className={row} onClick={() => onAction({ op: "swap_photo" })}>
               <span className="w-5 text-center">⇄</span> Otra foto
+            </button>
+            <button type="button" className={row} onClick={() => onAction({ op: "upload" })}>
+              <span className="w-5 text-center">📷</span> Usar mi foto
             </button>
             <button type="button" className={row} onClick={onEdit}>
               <span className="w-5 text-center">✎</span> Editar frase

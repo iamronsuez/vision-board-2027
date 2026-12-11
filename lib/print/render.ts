@@ -1,0 +1,182 @@
+"use client";
+// Paints a print Sheet (mm) onto a canvas. The same code draws the on-screen preview, the
+// 300 ppp JPG and the pages sent to the printer, so what you see is what prints.
+import { optimizable } from "@/components/ui/v-image";
+import type { Item, Sheet } from "./layout";
+
+export const PRINT_DPI = 300;
+export const pxPerMm = (dpi: number) => dpi / 25.4;
+
+export type Fonts = { hand: string; sans: string };
+export type Images = Map<string, HTMLImageElement | null>;
+
+/** next/font family names (hashed) from the CSS variables, loaded before drawing. */
+export async function loadFonts(): Promise<Fonts> {
+  const css = getComputedStyle(document.body);
+  const hand = css.getPropertyValue("--font-caveat").trim() || "cursive";
+  const sans = css.getPropertyValue("--font-inter").trim() || "sans-serif";
+  await Promise.all([
+    document.fonts.load(`700 40px ${hand}`, "Mi 2027 áé"),
+    document.fonts.load(`600 20px ${sans}`, "VISION"),
+  ]).catch(() => undefined);
+  return { hand, sans };
+}
+
+/** Same-origin URL (through Vercel's optimizer) so the canvas stays exportable. */
+export function printSrc(src: string): string {
+  return optimizable(src) ? `/_next/image?url=${encodeURIComponent(src)}&w=1920&q=90` : src;
+}
+
+const cache = new Map<string, Promise<HTMLImageElement | null>>();
+export function loadImage(src: string): Promise<HTMLImageElement | null> {
+  let p = cache.get(src);
+  if (!p) {
+    p = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = printSrc(src);
+    });
+    cache.set(src, p);
+  }
+  return p;
+}
+
+export async function loadImages(srcs: (string | null)[]): Promise<Images> {
+  const uniq = [...new Set(srcs.filter((s): s is string => !!s))];
+  const out: Images = new Map();
+  await Promise.all(uniq.map(async (s) => out.set(s, await loadImage(s))));
+  return out;
+}
+
+export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, k: number, images: Images, fonts: Fonts) {
+  ctx.save();
+  ctx.scale(k, k); // everything below is in mm
+  for (const it of sheet.items) drawItem(ctx, it, images, fonts, k);
+  ctx.restore();
+}
+
+function drawItem(ctx: CanvasRenderingContext2D, it: Item, images: Images, fonts: Fonts, k: number) {
+  switch (it.kind) {
+    case "rect":
+      ctx.fillStyle = it.fill;
+      ctx.fillRect(it.x, it.y, it.w, it.h);
+      return;
+    case "photo": {
+      ctx.fillStyle = it.fill;
+      ctx.fillRect(it.x, it.y, it.w, it.h);
+      const img = it.src ? images.get(it.src) : null;
+      if (!img) return;
+      // Cover-crop, centred horizontally and a little above centre (faces, horizons).
+      const r = it.w / it.h;
+      const ir = img.naturalWidth / img.naturalHeight;
+      let sw = img.naturalWidth;
+      let sh = img.naturalHeight;
+      if (ir > r) sw = sh * r;
+      else sh = sw / r;
+      const sx = (img.naturalWidth - sw) / 2;
+      const sy = (img.naturalHeight - sh) * 0.42;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, sx, sy, sw, sh, it.x, it.y, it.w, it.h);
+      return;
+    }
+    case "shade": {
+      const g = ctx.createLinearGradient(0, it.y, 0, it.y + it.h);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,.62)");
+      ctx.fillStyle = g;
+      ctx.fillRect(it.x, it.y, it.w, it.h);
+      return;
+    }
+    case "cut":
+      ctx.save();
+      ctx.strokeStyle = it.color;
+      ctx.lineWidth = Math.max(0.15, 1 / k);
+      ctx.setLineDash([1.6, 1.4]);
+      ctx.beginPath();
+      ctx.moveTo(it.x1, it.y1);
+      ctx.lineTo(it.x2, it.y2);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    case "text":
+      // Text is laid out in device pixels: tiny mm font sizes measure and hint badly.
+      ctx.save();
+      ctx.scale(1 / k, 1 / k);
+      drawText(ctx, scaleText(it, k), fonts);
+      ctx.restore();
+      return;
+  }
+}
+
+type TextItem = Extract<Item, { kind: "text" }>;
+
+const scaleText = (it: TextItem, k: number): TextItem => ({
+  ...it,
+  x: it.x * k,
+  y: it.y * k,
+  w: it.w * k,
+  h: it.h * k,
+  size: it.size * k,
+});
+
+/** Wraps into at most maxLines, shrinking the size until it fits the box. */
+function drawText(ctx: CanvasRenderingContext2D, it: TextItem, fonts: Fonts) {
+  const text = it.upper ? it.text.toUpperCase() : it.text;
+  const family = it.font === "hand" ? fonts.hand : fonts.sans;
+  const weight = it.font === "hand" ? 700 : it.bold ? 600 : 400;
+  const lh = it.font === "hand" ? 1.02 : 1.2;
+  let size = it.size;
+  let lines: string[] = [];
+  for (; size >= it.size * 0.45; size *= 0.92) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (it.upper) ctx.letterSpacing = `${size * 0.12}px`;
+    lines = wrap(ctx, text, it.w);
+    if (lines.length <= it.maxLines && lines.length * size * lh <= it.h) break;
+  }
+  if (lines.length > it.maxLines) {
+    lines = lines.slice(0, it.maxLines);
+    let last = lines[it.maxLines - 1];
+    while (last && ctx.measureText(`${last}…`).width > it.w) last = last.slice(0, -1);
+    lines[it.maxLines - 1] = `${last.trimEnd()}…`;
+  }
+  const block = lines.length * size * lh;
+  let y = it.valign === "top" ? it.y : it.valign === "bottom" ? it.y + it.h - block : it.y + (it.h - block) / 2;
+  ctx.fillStyle = it.color;
+  ctx.textAlign = it.align;
+  ctx.textBaseline = "top";
+  const x = it.align === "left" ? it.x : it.align === "right" ? it.x + it.w : it.x + it.w / 2;
+  for (const line of lines) {
+    ctx.fillText(line, x, y + size * (lh - 1) * 0.5);
+    y += size * lh;
+  }
+  ctx.letterSpacing = "0px";
+}
+
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(next).width <= maxW || !cur) cur = next;
+    else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/** Full-resolution render of one sheet (300 ppp). */
+export function renderSheet(sheet: Sheet, images: Images, fonts: Fonts, dpi = PRINT_DPI): HTMLCanvasElement {
+  const k = pxPerMm(dpi);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(sheet.w * k);
+  canvas.height = Math.round(sheet.h * k);
+  drawSheet(canvas.getContext("2d")!, sheet, k, images, fonts);
+  return canvas;
+}

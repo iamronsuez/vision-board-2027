@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   images: {
     // Vercel Image Optimization: resized per device, AVIF/WebP, cached at the edge.
     formats: ["image/avif", "image/webp"],
-    qualities: [40, 70],
+    qualities: [40, 70, 90], // 90 = print studio (300 ppp)
     // Every generated/stored image has a unique, never-rewritten path → cache for 31 days.
     minimumCacheTTL: 2678400,
     remotePatterns: [

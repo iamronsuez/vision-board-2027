@@ -7,6 +7,7 @@ import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/
 import { ideasOf, useBoard } from "./use-board";
 import { IdeaCard, PhotoCredit, type IdeaAction } from "./IdeaCard";
 import { VersionTimeline } from "./VersionTimeline";
+import { pickImage, uploadPhoto } from "@/lib/upload";
 import { CompareView } from "./CompareView";
 import { Chip } from "@/components/nova/NovaChat";
 import { SiteHeader } from "@/components/landing/SiteHeader";
@@ -14,7 +15,7 @@ import { SiteHeader } from "@/components/landing/SiteHeader";
 const MAX_NOVA = 300;
 const MAX_NOVA_TURNS = 12;
 /** Ops that call image/photo providers → "Generando…" on the touched ideas. */
-const SLOW_OPS: IterateOp[] = ["regenerate", "restyle", "swap_photo", "add_idea", "nova"];
+const SLOW_OPS: IterateOp[] = ["regenerate", "restyle", "swap_photo", "add_idea", "nova", "upload"];
 const QUICK_REPLIES = ["todo más cálido", "el viaje de noche", "acuarela", "agrega una idea de hogar"];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -33,6 +34,7 @@ export function BoardView({ boardId }: { boardId: string }) {
   const [novaInput, setNovaInput] = useState("");
   const [novaReply, setNovaReply] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [selStyles, setSelStyles] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +53,7 @@ export function BoardView({ boardId }: { boardId: string }) {
     setBusy(true);
     if (SLOW_OPS.includes(op)) {
       const targets = ideaIds.length ? ideaIds : ideas.filter((i) => !i.locked).map((i) => i.idea_id);
-      setBusyIdeas(new Set(op === "add_idea" ? [] : targets));
+      setBusyIdeas(new Set(op === "add_idea" || (op === "upload" && !ideaIds.length) ? [] : targets));
       startUrls.current = new Map(ideas.map((i) => [i.idea_id, i.image.url]));
     }
     try {
@@ -88,12 +90,30 @@ export function BoardView({ boardId }: { boardId: string }) {
         return run("restyle", [ideaId], { modifier: a.modifier });
       case "swap_photo":
         return run("swap_photo", [ideaId]);
+      case "upload":
+        return uploadAndRun([ideaId]);
       case "edit_affirmation":
         return run("edit_affirmation", [ideaId], { text: a.text });
       case "lock":
         return run("lock", [ideaId], { locked: a.locked });
       case "remove_idea":
         return run("remove_idea", [ideaId]);
+    }
+  }
+
+  /** Picks a photo, uploads it and places it: on `ideaIds[0]`, or as a new idea. */
+  async function uploadAndRun(ideaIds: string[]) {
+    const file = await pickImage(); // must open inside the click
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const path = await uploadPhoto(file);
+      await run("upload", ideaIds, { path });
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -170,9 +190,19 @@ export function BoardView({ boardId }: { boardId: string }) {
         {/* Title */}
         <div className="mb-3.5">
           {!isOwner && <p className="text-sm font-medium text-ink-muted">Tablero de {board.display_name}</p>}
-          <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
-            {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
-          </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
+              {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
+            </h1>
+            {ideas.length > 0 && (
+              <Link
+                href={`/board/${board.id}/imprimir`}
+                className="shrink-0 rounded-pill bg-chip px-3.5 py-2 text-sm font-semibold hover:bg-accent-soft hover:text-accent"
+              >
+                🖨 Imprimir
+              </Link>
+            )}
+          </div>
           {shown && (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-muted">
               <b className="text-ink">v{shown.n}</b> · {shown.label}
@@ -303,14 +333,25 @@ export function BoardView({ boardId }: { boardId: string }) {
                         </button>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setAdding(true)}
-                        disabled={busy}
-                        className="block h-16 w-full rounded-card border-2 border-dashed border-line font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
-                      >
-                        + Añadir idea
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAdding(true)}
+                          disabled={busy || uploading}
+                          className="block h-16 flex-1 rounded-card border-2 border-dashed border-line font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
+                        >
+                          + Añadir idea
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => uploadAndRun([])}
+                          disabled={busy || uploading}
+                          title="Sube una foto tuya: Nova la mira y le escribe título y frase"
+                          className="block h-16 flex-1 rounded-card border-2 border-dashed border-line font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
+                        >
+                          {uploading ? "Subiendo…" : busy && !adding ? "Nova mira tu foto…" : "📷 Subir mi foto"}
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}

@@ -229,6 +229,31 @@ export const ImageTraitsSchema = z.object({
 export type ImageTraits = z.infer<typeof ImageTraitsSchema>;
 
 /** Characteristics for the photo library, read from the image itself by Claude vision. */
+/**
+ * Inline (base64) image block: we download it ourselves so a slow first render of a Storage
+ * transform can't time out Anthropic's URL fetcher. Falls back to the URL source.
+ */
+async function imageSource(url: string) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+    const type = (res.headers.get("content-type") ?? "").split(";")[0];
+    if (res.ok && ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(type)) {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length < 4_500_000) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return {
+          type: "image" as const,
+          source: { type: "base64" as const, media_type: type as "image/jpeg", data: btoa(bin) },
+        };
+      }
+    }
+  } catch {
+    /* fall through to the URL source */
+  }
+  return { type: "image" as const, source: { type: "url" as const, url } };
+}
+
 export async function describeImage(url: string): Promise<ImageTraits | null> {
   try {
     const res = await anthropic().beta.messages.parse(
@@ -244,7 +269,7 @@ export async function describeImage(url: string): Promise<ImageTraits | null> {
           {
             role: "user",
             content: [
-              { type: "image", source: { type: "url", url } },
+              await imageSource(url),
               { type: "text", text: "Catalog this image for a searchable vision-board photo library." },
             ],
           },

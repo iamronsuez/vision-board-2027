@@ -12,7 +12,7 @@ const OPTIMIZABLE = new Set([
   "upload.wikimedia.org",
 ]);
 
-function optimizable(src: string): boolean {
+export function optimizable(src: string): boolean {
   try {
     const u = new URL(src);
     return u.protocol === "https:" && OPTIMIZABLE.has(u.hostname);

@@ -104,7 +104,7 @@ async function sha1(text: string): Promise<string> {
 }
 
 /** A small rendition of the image for Claude vision (fewer tokens, faster download). */
-function visionUrl(url: string): string {
+export function visionUrl(url: string): string {
   if (url.includes("/storage/v1/object/public/")) {
     return url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") + "?width=640&quality=70";
   }

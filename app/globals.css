@@ -92,3 +92,13 @@ body{ background:var(--bg); color:var(--ink); font-size:16px; line-height:24px; 
 @keyframes vb-arrive { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .vb-arrive { animation: vb-arrive .35s ease-out both }
 @media (prefers-reduced-motion: reduce) { .vb-arrive { animation: none } }
+
+/* Print studio: the sheet images are the whole page (size set by @page in PrintStudio). */
+@media print {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+  }
+}
