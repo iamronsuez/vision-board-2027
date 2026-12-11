@@ -385,7 +385,11 @@ function IdeasArriving({ ideas, total }: { ideas: IdeaSeed[]; total: number }) {
         </div>
       ))}
       {Array.from({ length: Math.max(0, total - ideas.length) }).map((_, i) => (
-        <div key={`p${i}`} className="vb-shimmer h-[62px] rounded-card bg-surface-soft" />
+        <div key={`p${i}`} className="relative h-[62px] overflow-hidden rounded-card bg-surface-soft">
+          <div className="vb-shimmer absolute inset-0" />
+          <div className="absolute left-3.5 top-3.5 h-2.5 w-16 rounded-full bg-line" />
+          <div className="absolute left-3.5 top-8 h-3 w-3/5 rounded-full bg-line" />
+        </div>
       ))}
     </div>
   );
