@@ -124,7 +124,7 @@ export function NovaChat() {
       <NovaHeader />
 
       <Bubble from="assistant">
-        ¡Hola! Soy Nova. ¿Qué áreas de tu vida quieres soñar para 2027? Elige de 3 a 6.
+        ¡Hola! Soy Nova ✦ Un vision board junta varias ideas para tu 2027. ¿Qué áreas de tu vida quieres soñar? Elige de tres a seis.
       </Bubble>
 
       {step === "areas" && (
@@ -143,16 +143,16 @@ export function NovaChat() {
               maxLength={40}
               onChange={(e) => setName(e.target.value)}
               placeholder="Tu nombre"
-              className="h-10 rounded-vb-md border border-line bg-surface-raised px-3 text-base text-ink"
+              className="h-11 rounded-[14px] border border-line bg-bg px-3.5 text-base text-ink outline-none focus:border-accent"
             />
           </label>
           <button
             type="button"
             disabled={areas.length < 3 || !name.trim() || busy}
             onClick={startChat}
-            className="h-11 rounded-pill bg-terracota px-5 font-semibold text-terracota-on disabled:opacity-40"
+            className="h-11 self-start rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
           >
-            {busy ? "Nova está pensando…" : `Seguir con ${areas.length || "tus"} áreas`}
+            {busy ? "Nova está pensando…" : `Continuar con ${areas.length} ${areas.length === 1 ? "área" : "áreas"}`}
           </button>
         </div>
       )}
@@ -180,11 +180,11 @@ export function NovaChat() {
             disabled={busy}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Escribe aquí…"
-            className="h-10 flex-1 rounded-vb-md border border-line bg-surface-raised px-3 text-ink"
+            className="h-11 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3.5 text-ink outline-none focus:border-accent"
           />
           <button
             disabled={busy || !input.trim()}
-            className="h-10 rounded-pill bg-terracota px-4 font-semibold text-terracota-on disabled:opacity-40"
+            className="h-11 rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
           >
             Enviar
           </button>
@@ -194,35 +194,35 @@ export function NovaChat() {
       {step === "review" && (
         <div className="mt-2 flex flex-col gap-3">
           {ideas.map((idea, i) => (
-            <div key={i} className="rounded-vb-md border border-line bg-surface-raised p-3">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">{idea.area}</p>
+            <label key={i} className="flex flex-col gap-1 rounded-card bg-surface-soft px-3.5 py-3">
+              <span className="text-xs font-medium text-ink-muted">{idea.area}</span>
               <input
                 value={idea.affirmation}
                 maxLength={120}
                 onChange={(e) =>
                   setIdeas((prev) => prev.map((x, j) => (j === i ? { ...x, affirmation: e.target.value } : x)))
                 }
-                className="w-full bg-transparent font-display text-lg text-ink outline-none"
+                className="w-full bg-transparent text-[15px] font-semibold text-ink outline-none"
               />
-            </div>
+            </label>
           ))}
           <button
             type="button"
             disabled={busy || ideas.length === 0}
             onClick={() => create(ideas, name || "Anónimo")}
-            className="h-11 rounded-pill bg-terracota px-5 font-semibold text-terracota-on disabled:opacity-40"
+            className="h-11 self-start rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
           >
             {busy ? "Creando tu tablero…" : "Crear mi tablero"}
           </button>
         </div>
       )}
 
-      {error && <p className="text-sm text-terracota">{error}</p>}
+      {error && <p className="text-sm text-accent">{error}</p>}
 
       <button
         type="button"
         onClick={() => setMode("manual")}
-        className="mt-2 self-start text-sm text-cordillera underline-offset-4 hover:underline"
+        className="mt-1 self-start text-sm font-medium text-ink-muted underline-offset-4 hover:text-ink hover:underline"
       >
         Prefiero escribir mis ideas
       </button>
@@ -234,7 +234,7 @@ export function NovaChat() {
 export function NovaHeader() {
   return (
     <div className="mb-2 flex items-center gap-3">
-      <div className="grid h-10 w-10 place-items-center rounded-pill bg-terracota font-display text-lg text-terracota-on">
+      <div className="grid h-10 w-10 place-items-center rounded-pill bg-accent text-lg font-semibold text-accent-on">
         N
       </div>
       <div className="leading-tight">
@@ -247,11 +247,11 @@ export function NovaHeader() {
 
 export function Bubble({ from, children }: { from: "user" | "assistant"; children: React.ReactNode }) {
   return from === "assistant" ? (
-    <div className="max-w-[85%] rounded-vb-lg rounded-bl-[6px] bg-terracota-soft px-4 py-3 text-[15px] leading-[22px]">
+    <div className="max-w-[85%] animate-in fade-in slide-in-from-bottom-1 rounded-[22px] rounded-bl-[6px] bg-accent-soft px-4 py-3 text-[15px] leading-[22px]">
       {children}
     </div>
   ) : (
-    <div className="ml-auto max-w-[85%] rounded-vb-lg rounded-br-[6px] border border-line bg-surface-raised px-4 py-3 text-[15px] leading-[22px]">
+    <div className="ml-auto max-w-[85%] animate-in fade-in slide-in-from-bottom-1 rounded-[22px] rounded-br-[6px] border border-line bg-bg px-4 py-3 text-[15px] leading-[22px]">
       {children}
     </div>
   );
@@ -274,8 +274,8 @@ export function Chip({
       disabled={disabled}
       onClick={onClick}
       aria-pressed={on}
-      className={`inline-flex h-8 items-center rounded-pill border px-3.5 text-sm font-medium transition-colors disabled:opacity-40 ${
-        on ? "border-terracota bg-terracota-soft text-ink" : "border-line bg-surface-raised text-ink"
+      className={`inline-flex h-9 items-center whitespace-nowrap rounded-pill px-3.5 text-sm font-medium transition-colors disabled:opacity-40 ${
+        on ? "bg-accent-soft text-accent" : "bg-chip text-ink hover:bg-accent-soft"
       }`}
     >
       {children}

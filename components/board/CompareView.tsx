@@ -21,19 +21,19 @@ function Side({ v, changed }: { v: BoardVersion; changed: Set<string> }) {
       <p className="mb-2 text-sm">
         <b>v{v.n}</b> <span className="text-ink-muted">· {v.label}</span>
       </p>
-      <div className="grid grid-cols-2 gap-1.5 rounded-vb-lg bg-surface-raised p-1.5 shadow-card">
+      <div className="grid grid-cols-2 gap-1.5">
         {ideas.map((idea, i) => (
           <div
             key={idea.idea_id}
-            className={`relative aspect-[4/3] overflow-hidden rounded-vb-sm bg-terracota-soft ${
+            className={`relative aspect-[4/3] overflow-hidden rounded-[10px] bg-chip ${
               i === 0 ? "col-span-2" : ""
-            } ${changed.has(idea.idea_id) ? "outline outline-[3px] outline-offset-1 outline-mostaza" : ""}`}
+            } ${changed.has(idea.idea_id) ? "outline outline-[3px] outline-offset-2 outline-accent" : ""}`}
           >
             {idea.image?.url && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={idea.image.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
             )}
-            <span className="absolute bottom-1 left-1 rounded-pill bg-[rgba(22,17,13,0.78)] px-1.5 text-[10px] text-wall-on">
+            <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-b from-transparent to-black/55 px-2 pb-1 pt-4 text-[10px] font-medium text-white">
               {idea.area}
             </span>
           </div>
@@ -52,12 +52,12 @@ export function CompareView({ a, b, onClose }: { a: BoardVersion; b: BoardVersio
   const addedStyles = newer.modifiers.filter((m) => !older.modifiers.includes(m));
 
   return (
-    <section className="rounded-vb-lg border border-line bg-surface p-4">
+    <section className="rounded-panel bg-surface-soft p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-display text-xl">
+        <h3 className="text-[15px] font-semibold">
           Comparar v{older.n} y v{newer.n}
         </h3>
-        <button type="button" onClick={onClose} className="rounded-pill border border-line px-3 py-1 text-sm">
+        <button type="button" onClick={onClose} className="h-9 rounded-pill bg-chip px-3.5 text-sm font-medium">
           Cerrar
         </button>
       </div>
@@ -66,6 +66,7 @@ export function CompareView({ a, b, onClose }: { a: BoardVersion; b: BoardVersio
         <Side v={newer} changed={changed} />
       </div>
       <p className="mt-3 text-xs text-ink-muted">
+        <span className="mr-1 inline-block h-2 w-2 rounded-full bg-accent align-middle" />
         {changed.size} {changed.size === 1 ? "idea cambió" : "ideas cambiaron"}
         {removed ? ` · ${removed} quitada${removed > 1 ? "s" : ""}` : ""}
         {addedStyles.length ? ` · estilos añadidos: ${addedStyles.join(", ")}` : ""}

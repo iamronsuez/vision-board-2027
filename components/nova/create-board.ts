@@ -26,6 +26,11 @@ export async function createBoard(input: {
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "No se pudo crear el tablero");
+  try {
+    localStorage.setItem("vb:lastBoard", data.id); // "Mi tablero" tab points here
+  } catch {
+    /* private mode */
+  }
 
   const done = iterate({
     board_id: data.id,

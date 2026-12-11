@@ -8,7 +8,7 @@ import { MiniMosaic } from "./MiniMosaic";
 const COL = 92;
 const LANE = 86;
 const PAD = 26;
-const THUMB = 40;
+const THUMB = 44;
 
 /** Assigns each version a column (by n) and a lane (branches drop to new lanes). */
 function layoutTree(versions: BoardVersion[]) {
@@ -88,13 +88,16 @@ export function VersionTimeline({
               title={`v${v.n} · ${v.label}`}
             >
               <span
-                className={`rounded-vb-sm ${
-                  isHead ? "ring-4 ring-mostaza" : isSel ? "ring-2 ring-ink" : "ring-2 ring-surface"
+                className={`rounded-[10px] ${
+                  isHead ? "ring-[3px] ring-accent" : isSel ? "ring-2 ring-ink" : "ring-2 ring-transparent"
                 } ${v.status === "pending" ? "animate-pulse" : ""}`}
               >
                 <MiniMosaic ideas={ideasOf(v)} size={THUMB} />
               </span>
-              <span className="mt-1 text-[11px] font-semibold leading-3">v{v.n}</span>
+              <span className="mt-1 text-xs font-semibold leading-4">
+                v{v.n}
+                {isHead && <span className="ml-1 font-medium text-accent">· actual</span>}
+              </span>
               <span className="line-clamp-2 text-[10px] leading-3 text-ink-muted">{v.label}</span>
             </button>
           );

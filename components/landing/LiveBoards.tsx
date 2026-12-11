@@ -1,21 +1,33 @@
 "use client";
-// Landing preview of the room's boards: latest heads, updated live via Realtime.
+// Landing preview of the room's boards (Galería): latest heads as Pinterest-style
+// cards, updated live via Realtime. Self-contained so the wall can evolve freely.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { MiniMosaic } from "@/components/wall/mini-mosaic";
-import {
-  BOARD_COLUMNS,
-  VERSION_COLUMNS,
-  ideasOf,
-  tickerText,
-  type BoardRow,
-  type VersionRow,
-} from "@/components/wall/data";
+import type { Idea, Layout } from "@/lib/board";
+import type { Database } from "@/types/database";
 
-type Card = { board: BoardRow; head: VersionRow | null };
+type BoardRow = Pick<Database["public"]["Tables"]["boards"]["Row"], "id" | "display_name" | "head_version_id" | "created_at">;
+type VersionRow = Pick<
+  Database["public"]["Tables"]["board_versions"]["Row"],
+  "id" | "board_id" | "n" | "op" | "label" | "layout" | "created_at"
+>;
+type Card = { board: BoardRow; head: VersionRow };
 
 const LIMIT = 6;
+const HEIGHTS = ["h-[260px]", "h-[200px]", "h-[230px]", "h-[210px]", "h-[250px]", "h-[220px]"];
+
+function ideasOf(v: VersionRow | null | undefined): Idea[] {
+  const layout = v?.layout as unknown as Layout | null;
+  return Array.isArray(layout?.ideas) ? layout!.ideas : [];
+}
+
+function label(v: VersionRow): string {
+  const l = v.label?.trim() ?? "";
+  if (v.op === "create") return "creó su tablero";
+  if (v.op === "nova") return l ? `Nova: ${l.replace(/^Nova:\s*/i, "")}` : "conversó con Nova";
+  return l || "iteró su tablero";
+}
 
 export function LiveBoards() {
   const [cards, setCards] = useState<Card[] | null>(null);
@@ -29,7 +41,7 @@ export function LiveBoards() {
       const [{ data: boards }, b, v] = await Promise.all([
         supabase
           .from("boards")
-          .select(BOARD_COLUMNS)
+          .select("id, display_name, head_version_id, created_at")
           .not("head_version_id", "is", null)
           .order("created_at", { ascending: false })
           .limit(40),
@@ -38,14 +50,17 @@ export function LiveBoards() {
       ]);
       const headIds = (boards ?? []).map((x) => x.head_version_id!).filter(Boolean);
       const { data: heads } = headIds.length
-        ? await supabase.from("board_versions").select(VERSION_COLUMNS).in("id", headIds)
+        ? await supabase
+            .from("board_versions")
+            .select("id, board_id, n, op, label, layout, created_at")
+            .in("id", headIds)
         : { data: [] as VersionRow[] };
       if (!alive) return;
       const byId = new Map((heads ?? []).map((h) => [h.id, h as VersionRow]));
       const next = (boards ?? [])
-        .map((board) => ({ board, head: byId.get(board.head_version_id!) ?? null }))
-        .filter((c) => c.head && ideasOf(c.head).length > 0)
-        .sort((a, z) => (z.head!.created_at > a.head!.created_at ? 1 : -1))
+        .map((board) => ({ board, head: byId.get(board.head_version_id!) }))
+        .filter((c): c is Card => !!c.head && ideasOf(c.head).some((i) => i.image?.url || i.photo?.url))
+        .sort((a, z) => (z.head.created_at > a.head.created_at ? 1 : -1))
         .slice(0, LIMIT);
       setCards(next);
       setCounts({ boards: b.count ?? 0, versions: v.count ?? 0 });
@@ -71,51 +86,60 @@ export function LiveBoards() {
   }, []);
 
   return (
-    <section aria-label="Tableros de la sala" className="flex flex-col gap-4">
+    <section aria-label="Tableros de la sala" className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl leading-tight">Así sueña Santiago</h2>
-          <p className="text-sm text-ink-muted">
-            <span className="mr-2 inline-flex items-center gap-1.5 rounded-pill bg-cordillera-soft px-2 py-0.5 text-xs font-medium text-cordillera">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cordillera" />
-              en vivo
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.05em] text-ink-muted">Así sueña Santiago</h2>
+          <p className="mt-0.5 flex items-center gap-2 text-sm text-ink-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-pill bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+              En vivo
             </span>
             {counts.boards} sueños · {counts.versions} iteraciones
           </p>
         </div>
-        <Link href="/wall" className="shrink-0 text-sm font-medium text-cordillera">
+        <Link href="/wall" className="shrink-0 text-sm font-medium text-ink hover:text-accent">
           Ver el muro →
         </Link>
       </div>
 
       {cards === null ? (
-        <div className="grid grid-cols-2 gap-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="aspect-[4/3] animate-pulse rounded-vb-md bg-line" />
+        <div className="columns-2 gap-3">
+          {HEIGHTS.slice(0, 4).map((h, i) => (
+            <div key={i} className={`mb-3 break-inside-avoid animate-pulse rounded-card bg-chip ${h}`} />
           ))}
         </div>
       ) : cards.length === 0 ? (
-        <p className="rounded-vb-md border border-dashed border-line p-6 text-center text-ink-muted">
+        <p className="rounded-card border-2 border-dashed border-line p-6 text-center text-sm text-ink-muted">
           Todavía no hay tableros. Sé la primera persona en soñar 2027.
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3">
-          {cards.map(({ board, head }) => {
+        <ul className="columns-2 gap-3">
+          {cards.map(({ board, head }, i) => {
             const ideas = ideasOf(head);
+            const hero = ideas.find((x) => x.image?.url || x.photo?.url) ?? ideas[0];
+            const src = hero?.image?.url ?? hero?.photo?.url ?? null;
             return (
-              <li key={board.id}>
+              <li key={board.id} className="mb-3 break-inside-avoid">
                 <Link
                   href={`/board/${board.id}`}
-                  className="group block overflow-hidden rounded-vb-md bg-surface-raised shadow-card transition-transform hover:-translate-y-0.5"
+                  className={`group relative block overflow-hidden rounded-card bg-chip ${HEIGHTS[i % HEIGHTS.length]}`}
                 >
-                  <MiniMosaic ideas={ideas} className="aspect-[4/3]" />
-                  <div className="p-3">
-                    <p className="line-clamp-2 font-display text-[15px] leading-snug">
-                      {ideas[0]?.affirmation}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-ink-muted">
-                      {head ? tickerText(board.display_name, head) : board.display_name}
-                      {head ? ` · v${head.n}` : ""}
+                  {src && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={src}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  )}
+                  <span className="absolute left-2.5 top-2.5 rounded-pill bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-[#221A14]">
+                    {ideas.length} ideas · v{head.n}
+                  </span>
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-b from-transparent to-black/60 px-3 pb-3 pt-8 text-white">
+                    <p className="line-clamp-2 text-[14px] font-semibold leading-[1.25]">{hero?.affirmation}</p>
+                    <p className="mt-0.5 truncate text-[11px] font-medium opacity-85">
+                      {board.display_name} · {label(head)}
                     </p>
                   </div>
                 </Link>

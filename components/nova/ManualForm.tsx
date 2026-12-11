@@ -36,14 +36,14 @@ export function ManualForm({
         onSubmit(name, filled.map((r) => seedFromLine(r.area, r.text)));
       }}
     >
-      <h2 className="font-display text-2xl">Escribe tus ideas</h2>
+      <h2 className="text-2xl font-semibold tracking-[-0.02em]">Escribe tus ideas</h2>
       <label className="flex flex-col gap-1 text-sm text-ink-muted">
         Tu nombre
         <input
           value={name}
           maxLength={40}
           onChange={(e) => setName(e.target.value)}
-          className="h-10 rounded-vb-md border border-line bg-surface-raised px-3 text-base text-ink"
+          className="h-10 rounded-[14px] border border-line bg-bg px-3 text-base text-ink"
         />
       </label>
 
@@ -53,7 +53,7 @@ export function ManualForm({
           <select
             value={r.area}
             onChange={(e) => setRows((p) => p.map((x, j) => (j === i ? { ...x, area: e.target.value } : x)))}
-            className="h-10 w-32 shrink-0 rounded-vb-md border border-line bg-surface-raised px-2 text-sm text-ink"
+            className="h-10 w-32 shrink-0 rounded-[14px] border border-line bg-bg px-2 text-sm text-ink"
           >
             {AREAS.map((a) => (
               <option key={a}>{a}</option>
@@ -64,7 +64,7 @@ export function ManualForm({
             maxLength={120}
             placeholder="Cruzo la meta de mi primera maratón"
             onChange={(e) => setRows((p) => p.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-            className="h-10 min-w-0 flex-1 rounded-vb-md border border-line bg-surface-raised px-3 text-ink"
+            className="h-10 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3 text-ink"
           />
         </div>
       ))}
@@ -72,7 +72,7 @@ export function ManualForm({
         <button
           type="button"
           onClick={() => setRows((p) => [...p, { area: AREAS[p.length % AREAS.length], text: "" }])}
-          className="self-start rounded-pill border border-line px-4 py-1.5 text-sm"
+          className="self-start rounded-pill bg-chip px-4 py-1.5 text-sm font-medium"
         >
           + Otra idea
         </button>
@@ -80,12 +80,12 @@ export function ManualForm({
 
       <button
         disabled={!valid || busy}
-        className="h-11 rounded-pill bg-terracota px-5 font-semibold text-terracota-on disabled:opacity-40"
+        className="h-11 self-start rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
       >
         {busy ? "Creando tu tablero…" : "Crear mi tablero"}
       </button>
-      {error && <p className="text-sm text-terracota">{error}</p>}
-      <button type="button" onClick={onBack} className="self-start text-sm text-cordillera">
+      {error && <p className="text-sm text-accent">{error}</p>}
+      <button type="button" onClick={onBack} className="self-start text-sm font-medium text-ink-muted hover:text-ink">
         Volver con Nova
       </button>
     </form>

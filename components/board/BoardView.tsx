@@ -5,21 +5,25 @@ import { useMemo, useState } from "react";
 import { AREAS, MODIFIERS, type IterateOp } from "@/lib/board";
 import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/functions";
 import { ideasOf, useBoard } from "./use-board";
-import { IdeaCard, type IdeaAction } from "./IdeaCard";
+import { IdeaCard, PhotoCredit, type IdeaAction } from "./IdeaCard";
 import { VersionTimeline } from "./VersionTimeline";
 import { CompareView } from "./CompareView";
-import { Bubble, Chip } from "@/components/nova/NovaChat";
+import { Chip } from "@/components/nova/NovaChat";
+import { SiteHeader } from "@/components/landing/SiteHeader";
 
 const MAX_NOVA = 300;
 const MAX_NOVA_TURNS = 12;
-/** Ops that call image/photo providers → shimmer on the touched ideas. */
+/** Ops that call image/photo providers → "Generando…" on the touched ideas. */
 const SLOW_OPS: IterateOp[] = ["regenerate", "restyle", "swap_photo", "add_idea", "nova"];
+const QUICK_REPLIES = ["todo más cálido", "el viaje de noche", "acuarela", "agrega una idea de hogar"];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function BoardView({ boardId }: { boardId: string }) {
   const { board, setBoard, versions, head, isOwner, loading, notFound, live, applyVersion } = useBoard(boardId);
 
   const [viewId, setViewId] = useState<string | null>(null); // null = follow head
   const [timelineSel, setTimelineSel] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [compare, setCompare] = useState<[string, string] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busyIdeas, setBusyIdeas] = useState<Set<string>>(new Set());
@@ -27,6 +31,7 @@ export function BoardView({ boardId }: { boardId: string }) {
   const [novaInput, setNovaInput] = useState("");
   const [novaReply, setNovaReply] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [selStyles, setSelStyles] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const shown: BoardVersion | null = useMemo(
@@ -44,7 +49,7 @@ export function BoardView({ boardId }: { boardId: string }) {
     setBusy(true);
     if (SLOW_OPS.includes(op)) {
       const targets = ideaIds.length ? ideaIds : ideas.filter((i) => !i.locked).map((i) => i.idea_id);
-      setBusyIdeas(new Set(targets));
+      setBusyIdeas(new Set(op === "add_idea" ? [] : targets));
     }
     try {
       const req = { board_id: board.id, from_version_id: shown.id, op, idea_ids: ideaIds, args };
@@ -62,8 +67,10 @@ export function BoardView({ boardId }: { boardId: string }) {
       if (op === "nova") setNovaReply(res?.reply ?? res?.version?.label ?? "¡Listo!");
       setViewId(null);
       setSelected(new Set());
+      setSelStyles(false);
     } catch (e) {
       setError(friendly(e));
+      if (op === "nova") setNovaReply(null);
     } finally {
       setBusy(false);
       setBusyIdeas(new Set());
@@ -85,6 +92,13 @@ export function BoardView({ boardId }: { boardId: string }) {
       case "remove_idea":
         return run("remove_idea", [ideaId]);
     }
+  }
+
+  function askNova(message: string) {
+    const msg = message.trim().slice(0, MAX_NOVA);
+    if (!msg || busy) return;
+    setNovaInput("");
+    run("nova", [...selected], { message: msg });
   }
 
   async function setHead(versionId: string) {
@@ -112,16 +126,24 @@ export function BoardView({ boardId }: { boardId: string }) {
   }
 
   if (loading) {
-    return <p className="p-8 text-center text-ink-muted">Cargando tablero…</p>;
+    return (
+      <>
+        <SiteHeader active="me" />
+        <p className="p-8 text-center text-ink-muted">Cargando tablero…</p>
+      </>
+    );
   }
   if (notFound || !board) {
     return (
-      <div className="p-8 text-center">
-        <p className="font-display text-2xl">No encontramos este tablero</p>
-        <Link href="/" className="mt-3 inline-block text-cordillera">
-          Crear el mío
-        </Link>
-      </div>
+      <>
+        <SiteHeader active={null} />
+        <div className="p-8 text-center">
+          <p className="text-2xl font-semibold">No encontramos este tablero</p>
+          <Link href="/" className="mt-4 inline-flex h-11 items-center rounded-pill bg-accent px-5 font-semibold text-accent-on">
+            Crear el mío
+          </Link>
+        </div>
+      </>
     );
   }
 
@@ -135,231 +157,331 @@ export function BoardView({ boardId }: { boardId: string }) {
     compare && versions.find((v) => v.id === compare[0]) && versions.find((v) => v.id === compare[1])
       ? ([versions.find((v) => v.id === compare[0])!, versions.find((v) => v.id === compare[1])!] as const)
       : null;
+  const credited = ideas.filter((i) => i.photo?.url && i.photo.credit);
+  const novaDisabled = novaTurns >= MAX_NOVA_TURNS;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-32 pt-6 md:px-6">
-      {/* Header */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{board.display_name}</p>
-          <h1 className="font-display text-3xl leading-tight md:text-4xl">
+    <>
+      <SiteHeader active={isOwner ? "me" : null} />
+      <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-3 md:px-6 max-[859px]:pb-[200px]">
+        {/* Title */}
+        <div className="mb-3.5">
+          {!isOwner && <p className="text-sm font-medium text-ink-muted">Tablero de {board.display_name}</p>}
+          <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
             {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
           </h1>
           {shown && (
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-pill border border-mostaza px-2 py-0.5 font-semibold">v{shown.n}</span>
-              <span className="text-ink-muted">{shown.label}</span>
-              {shown.status === "pending" && <span className="text-ink-muted">· generando…</span>}
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-muted">
+              <b className="text-ink">v{shown.n}</b> · {shown.label}
+              {shown.status === "pending" && <span>· generando…</span>}
+              {live && (
+                <span className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" /> en vivo
+                </span>
+              )}
+              {isBranching && (
+                <span className="ml-1 rounded-pill bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">
+                  {isOwner ? `La próxima iteración sale de v${shown.n} (rama)` : "Viendo una versión anterior"}
+                </span>
+              )}
             </p>
           )}
         </div>
-        <div className="flex items-center gap-3 text-sm">
-          {live && (
-            <span className="inline-flex items-center gap-1.5 rounded-pill bg-cordillera-soft px-2.5 py-1 text-xs font-semibold text-cordillera">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-cordillera" /> en vivo
-            </span>
-          )}
-          <Link href="/wall" className="text-cordillera">
-            Muro
-          </Link>
-          {!isOwner && (
-            <Link href="/" className="text-cordillera">
-              Crear el mío
-            </Link>
-          )}
-        </div>
-      </header>
 
-      {isBranching && shown && (
-        <div className="flex flex-wrap items-center gap-2 rounded-vb-md border border-mostaza bg-surface-raised px-3 py-2 text-sm">
-          <span>
-            Estás viendo <b>v{shown.n}</b>.{" "}
-            {isOwner ? "Si iteras desde aquí, se crea una rama." : "No es la versión actual."}
-          </span>
-          {isOwner && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setHead(shown.id)}
-              className="rounded-pill border border-line px-3 py-0.5"
-            >
-              Volver aquí
-            </button>
-          )}
-          <button type="button" onClick={() => setViewId(null)} className="text-cordillera">
-            Ver la actual
-          </button>
-        </div>
-      )}
-
-      {/* Collage */}
-      {ideas.length === 0 ? (
-        <div className="grid min-h-[300px] place-items-center rounded-vb-lg bg-surface-raised p-8 text-center shadow-card">
-          <div>
-            <div className="vb-shimmer mx-auto mb-4 h-24 w-40 rounded-vb-md bg-terracota-soft" />
-            <p className="font-display text-xl">Nova está creando tu tablero…</p>
-            <p className="text-sm text-ink-muted">Las imágenes aparecen solas en unos segundos.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-flow-row-dense grid-cols-2 gap-3 md:grid-cols-3">
-          {ideas.map((idea, i) => (
-            <IdeaCard
-              key={idea.idea_id}
-              idea={idea}
-              big={i === 0}
-              owner={isOwner}
-              selected={selected.has(idea.idea_id)}
-              generating={busyIdeas.has(idea.idea_id) || (pendingRemote && !idea.locked)}
-              onToggleSelect={() => toggle(idea.idea_id)}
-              onAction={(a) => onIdeaAction(idea.idea_id, a)}
-              canRemove={ideas.length > 1}
-            />
-          ))}
-          {isOwner && ideas.length < 8 && (
-            <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-vb-md border-2 border-dashed border-line p-3 text-center">
-              {adding ? (
-                <>
-                  <p className="text-sm text-ink-muted">¿Qué área sumamos?</p>
-                  <div className="flex flex-wrap justify-center gap-1.5">
-                    {(missingAreas.length ? missingAreas : AREAS).map((a) => (
-                      <Chip
-                        key={a}
-                        disabled={busy}
-                        onClick={() => {
-                          setAdding(false);
-                          run("add_idea", [], { area: a });
-                        }}
-                      >
-                        {a}
+        <div className="grid items-start gap-6 min-[860px]:grid-cols-[minmax(0,1fr)_320px]">
+          {/* ===== Left: board ===== */}
+          <div className="min-w-0">
+            {isOwner && sel.length > 0 ? (
+              <div className="sticky top-[62px] z-20 mb-3 rounded-[14px] bg-accent-soft px-3 py-2.5 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b className="mr-1 text-accent">
+                    {sel.length} {sel.length === 1 ? "idea seleccionada" : "ideas seleccionadas"}
+                  </b>
+                  <Chip disabled={busy} onClick={() => run("regenerate", sel)}>↻ Regenerar</Chip>
+                  <Chip disabled={busy} onClick={() => run("swap_photo", sel)}>⇄ Otras fotos</Chip>
+                  <Chip disabled={busy} on={selStyles} onClick={() => setSelStyles((s) => !s)}>✦ Estilo</Chip>
+                  <Chip disabled={busy} onClick={() => run("lock", sel, { locked: true })}>Fijar</Chip>
+                  <Chip disabled={busy || !canRemove} onClick={() => run("remove_idea", removable)}>Quitar</Chip>
+                  <Chip onClick={() => setSelected(new Set())}>Limpiar</Chip>
+                </div>
+                {selStyles && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {Object.keys(MODIFIERS).map((m) => (
+                      <Chip key={m} disabled={busy} onClick={() => run("restyle", sel, { modifier: m })}>
+                        {cap(m)}
                       </Chip>
                     ))}
                   </div>
-                  <button type="button" onClick={() => setAdding(false)} className="text-xs text-ink-muted">
-                    Cancelar
-                  </button>
-                </>
-              ) : (
-                <button type="button" onClick={() => setAdding(true)} className="text-sm font-medium text-ink">
-                  + Añadir idea
+                )}
+              </div>
+            ) : (
+              isOwner &&
+              ideas.length > 0 && (
+                <p className="mb-2.5 text-[13px] text-ink-muted">
+                  <span className="[@media(hover:none)]:hidden">Marca varias ideas con el círculo para iterarlas juntas.</span>
+                  <span className="hidden [@media(hover:none)]:inline">
+                    Mantén presionada una idea para seleccionar varias. Toca ⋯ para sus acciones.
+                  </span>
+                </p>
+              )
+            )}
+
+            {isBranching && shown && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[14px] bg-surface-soft px-3 py-2 text-sm">
+                <span>
+                  Estás viendo <b>v{shown.n}</b>.{" "}
+                  {isOwner ? "Si iteras desde aquí, se crea una rama." : "No es la versión actual."}
+                </span>
+                {isOwner && (
+                  <Chip disabled={busy} onClick={() => setHead(shown.id)}>
+                    Volver aquí
+                  </Chip>
+                )}
+                <Chip onClick={() => setViewId(null)}>Ver la actual</Chip>
+              </div>
+            )}
+
+            {error && <p className="mb-3 rounded-[14px] bg-accent-soft px-3 py-2 text-sm text-ink">{error}</p>}
+
+            {ideas.length === 0 ? (
+              <div className="columns-2 gap-2 md:columns-3 md:gap-3">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div
+                    key={i}
+                    className={`vb-shimmer mb-2 break-inside-avoid rounded-card bg-chip md:mb-3 ${
+                      i % 3 === 0 ? "h-[260px] md:h-[320px]" : "h-[200px] md:h-[230px]"
+                    }`}
+                  />
+                ))}
+                <p className="break-inside-avoid pt-1 text-sm text-ink-muted">
+                  Nova está creando tu tablero… las imágenes aparecen solas en unos segundos.
+                </p>
+              </div>
+            ) : (
+              <div className="columns-2 gap-2 md:columns-3 md:gap-3 min-[1180px]:columns-4">
+                {ideas.map((idea, i) => (
+                  <IdeaCard
+                    key={idea.idea_id}
+                    idea={idea}
+                    index={i}
+                    owner={isOwner}
+                    selected={selected.has(idea.idea_id)}
+                    selecting={sel.length > 0}
+                    generating={busyIdeas.has(idea.idea_id) || (pendingRemote && !idea.locked)}
+                    onToggleSelect={() => toggle(idea.idea_id)}
+                    onAction={(a) => onIdeaAction(idea.idea_id, a)}
+                    canRemove={ideas.length > 1}
+                  />
+                ))}
+                {isOwner && ideas.length < 8 && (
+                  <div className="mb-2 break-inside-avoid md:mb-3">
+                    {adding ? (
+                      <div className="flex flex-col gap-2 rounded-card border-2 border-dashed border-line p-3">
+                        <p className="text-sm font-medium text-ink-muted">¿Qué área sumamos?</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(missingAreas.length ? missingAreas : AREAS).map((a) => (
+                            <Chip
+                              key={a}
+                              disabled={busy}
+                              onClick={() => {
+                                setAdding(false);
+                                run("add_idea", [], { area: a });
+                              }}
+                            >
+                              {a}
+                            </Chip>
+                          ))}
+                        </div>
+                        <button type="button" onClick={() => setAdding(false)} className="self-start text-xs text-ink-muted">
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setAdding(true)}
+                        disabled={busy}
+                        className="block h-16 w-full rounded-card border-2 border-dashed border-line font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
+                      >
+                        + Añadir idea
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {ideas.length > 0 && (
+              <p className="mt-1 text-xs leading-5 text-ink-muted">
+                Cada idea: imagen generada con FLUX
+                {credited.length > 0 && (
+                  <>
+                    {" + foto real: "}
+                    {credited.map((idea, i) => (
+                      <span key={idea.idea_id}>
+                        {i > 0 && " · "}
+                        <PhotoCredit idea={idea} inline />
+                      </span>
+                    ))}
+                  </>
+                )}
+                <span className="whitespace-nowrap">
+                  {" "}
+                  · <span className="inline-block h-2 w-2 rounded-full bg-accent align-middle" /> anillo coral: cambió en esta versión
+                </span>
+              </p>
+            )}
+
+            {/* Historial (collapsed by default) */}
+            {versions.length > 0 && (
+              <section className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen((o) => !o)}
+                  aria-expanded={historyOpen}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-pill bg-chip px-3.5 text-sm font-semibold"
+                >
+                  🕘 Historial · {versions.length} {versions.length === 1 ? "versión" : "versiones"}
+                  <span className={`text-xs transition-transform ${historyOpen ? "rotate-180" : ""}`}>▾</span>
                 </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                {historyOpen && (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <VersionTimeline
+                      versions={versions}
+                      headId={head?.id ?? null}
+                      selectedId={timelineSel}
+                      onSelect={(id) => setTimelineSel((cur) => (cur === id ? null : id))}
+                    />
+                    {tlSelected ? (
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="mr-1">
+                          <b>v{tlSelected.n}</b> <span className="text-ink-muted">· {tlSelected.label}</span>
+                        </span>
+                        <Chip onClick={() => setViewId(tlSelected.id)} on={viewId === tlSelected.id}>
+                          Ver
+                        </Chip>
+                        {isOwner && tlSelected.id !== head?.id && (
+                          <Chip disabled={busy} onClick={() => setHead(tlSelected.id)}>
+                            Volver aquí
+                          </Chip>
+                        )}
+                        {isOwner && <Chip onClick={() => setViewId(tlSelected.id)}>Iterar desde aquí</Chip>}
+                        {shown && tlSelected.id !== shown.id && (
+                          <Chip onClick={() => setCompare([tlSelected.id, shown.id])}>Comparar con v{shown.n}</Chip>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-ink-muted">Toca una versión para verla, volver a ella o compararla.</p>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
 
-      {error && <p className="rounded-vb-md bg-terracota-soft px-3 py-2 text-sm">{error}</p>}
-
-      {/* Style chips + Nova */}
-      {isOwner && ideas.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
-            {sel.length ? `Aplicar a ${sel.length} seleccionada${sel.length > 1 ? "s" : ""}` : "Aplicar a todo"}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {Object.keys(MODIFIERS).map((m) => (
-              <Chip key={m} disabled={busy} on={shown?.modifiers.includes(m)} onClick={() => run("restyle", sel, { modifier: m })}>
-                {m}
-              </Chip>
-            ))}
+            {compareVersions && (
+              <div className="mt-4">
+                <CompareView a={compareVersions[0]} b={compareVersions[1]} onClose={() => setCompare(null)} />
+              </div>
+            )}
           </div>
 
-          {(novaReply || (busy && novaReply === "")) && <Bubble from="assistant">{novaReply || "…"}</Bubble>}
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const msg = novaInput.trim().slice(0, MAX_NOVA);
-              if (!msg) return;
-              setNovaInput("");
-              run("nova", sel, { message: msg });
-            }}
-          >
-            <input
-              value={novaInput}
-              maxLength={MAX_NOVA}
-              disabled={novaTurns >= MAX_NOVA_TURNS}
-              onChange={(e) => setNovaInput(e.target.value)}
-              placeholder={
-                novaTurns >= MAX_NOVA_TURNS
-                  ? "Nova ya iteró mucho este tablero; usa los botones"
-                  : sel.length
-                    ? `Pídele a Nova algo para ${sel.length} idea${sel.length > 1 ? "s" : ""}…`
-                    : "Pídele a Nova… (ej. «el viaje y la carrera de noche»)"
-              }
-              className="h-11 min-w-0 flex-1 rounded-vb-md border border-line bg-surface-raised px-3 text-ink"
-            />
-            <button
-              disabled={busy || !novaInput.trim()}
-              className="h-11 rounded-pill bg-terracota px-5 font-semibold text-terracota-on disabled:opacity-40"
+          {/* ===== Right: Nova panel (fixed bottom bar on mobile) ===== */}
+          {isOwner ? (
+            ideas.length > 0 && (
+              <aside
+                className="sticky top-[70px] rounded-panel bg-surface-soft p-4 max-[859px]:fixed max-[859px]:inset-x-2 max-[859px]:bottom-2 max-[859px]:top-auto max-[859px]:z-40 max-[859px]:p-3 max-[859px]:shadow-[0_8px_30px_rgba(0,0,0,.18)]"
+              >
+                <div className="max-[859px]:hidden">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted">
+                    {sel.length
+                      ? `Aplicar a las ${sel.length} ideas seleccionadas (respeta las fijadas)`
+                      : "Aplicar a todo el tablero (respeta las fijadas)"}
+                  </h3>
+                  <div className="mb-5 flex flex-wrap gap-2">
+                    {Object.keys(MODIFIERS).map((m) => (
+                      <Chip key={m} disabled={busy} on={shown?.modifiers.includes(m)} onClick={() => run("restyle", sel, { modifier: m })}>
+                        {cap(m)}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted max-[859px]:mb-1.5">
+                  Pídele a Nova{sel.length ? " (sobre las seleccionadas)" : ""}
+                </h3>
+                {novaReply !== null ? (
+                  <div
+                    aria-live="polite"
+                    className="mb-2 rounded-[22px] rounded-bl-[6px] border border-line bg-bg px-3.5 py-2.5 text-sm leading-5 max-[859px]:line-clamp-3"
+                  >
+                    {novaReply || "…"}
+                  </div>
+                ) : (
+                  <div className="mb-2 rounded-[22px] rounded-bl-[6px] border border-line bg-bg px-3.5 py-2.5 text-sm leading-5 max-[859px]:hidden">
+                    ¡Listo! Aquí está tu tablero con {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}. Juega con cada
+                    idea por separado o pídeme cambios para varias a la vez.
+                  </div>
+                )}
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    askNova(novaInput);
+                  }}
+                >
+                  <input
+                    value={novaInput}
+                    maxLength={MAX_NOVA}
+                    disabled={novaDisabled}
+                    onChange={(e) => setNovaInput(e.target.value)}
+                    placeholder={
+                      novaDisabled
+                        ? "Nova ya iteró mucho este tablero"
+                        : sel.length
+                          ? `Algo para ${sel.length} idea${sel.length > 1 ? "s" : ""}…`
+                          : "Ej.: el viaje de noche"
+                    }
+                    className="h-11 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3.5 text-[15px] text-ink outline-none focus:border-accent"
+                  />
+                  <button
+                    disabled={busy || !novaInput.trim()}
+                    className="h-11 shrink-0 rounded-pill bg-accent px-4 font-semibold text-accent-on disabled:opacity-40"
+                  >
+                    {busy ? "…" : "Iterar"}
+                  </button>
+                </form>
+                <p className="mt-2 text-xs leading-5 text-ink-muted max-[859px]:hidden">
+                  Prueba: «el viaje y la carrera de noche», «todo más cálido», «agrega una idea de hogar», «quita
+                  finanzas», «otra foto para carrera», «acuarela».
+                </p>
+                {/* Mobile quick replies */}
+                <div className="-mx-1 mt-2 hidden gap-1.5 overflow-x-auto px-1 pb-0.5 max-[859px]:flex">
+                  {QUICK_REPLIES.map((q) => (
+                    <Chip key={q} disabled={busy || novaDisabled} onClick={() => askNova(q)}>
+                      {q}
+                    </Chip>
+                  ))}
+                </div>
+              </aside>
+            )
+          ) : (
+            <aside
+              className="sticky top-[70px] rounded-panel bg-surface-soft p-4 max-[859px]:fixed max-[859px]:inset-x-2 max-[859px]:bottom-2 max-[859px]:top-auto max-[859px]:z-40 max-[859px]:flex max-[859px]:items-center max-[859px]:gap-3 max-[859px]:p-3 max-[859px]:shadow-[0_8px_30px_rgba(0,0,0,.18)]"
             >
-              {busy ? "…" : "Enviar"}
-            </button>
-          </form>
-        </section>
-      )}
-
-      {/* Timeline */}
-      {versions.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
-            Línea de tiempo · {versions.length} {versions.length === 1 ? "versión" : "versiones"}
-          </p>
-          <VersionTimeline
-            versions={versions}
-            headId={head?.id ?? null}
-            selectedId={timelineSel}
-            onSelect={(id) => setTimelineSel((cur) => (cur === id ? null : id))}
-          />
-          {tlSelected && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="mr-1">
-                <b>v{tlSelected.n}</b> <span className="text-ink-muted">· {tlSelected.label}</span>
-              </span>
-              <Chip onClick={() => setViewId(tlSelected.id)} on={viewId === tlSelected.id}>
-                Ver
-              </Chip>
-              {isOwner && tlSelected.id !== head?.id && (
-                <Chip disabled={busy} onClick={() => setHead(tlSelected.id)}>
-                  Volver aquí
-                </Chip>
-              )}
-              {isOwner && (
-                <Chip onClick={() => setViewId(tlSelected.id)}>Iterar desde aquí</Chip>
-              )}
-              {shown && tlSelected.id !== shown.id && (
-                <Chip onClick={() => setCompare([tlSelected.id, shown.id])}>Comparar con v{shown.n}</Chip>
-              )}
-            </div>
+              <p className="mb-3 text-[15px] font-semibold leading-snug max-[859px]:mb-0 max-[859px]:flex-1 max-[859px]:text-sm">
+                ¿Te inspira? Cuéntale a Nova tus metas y arma tu propio tablero.
+              </p>
+              <Link
+                href="/"
+                className="inline-flex h-11 shrink-0 items-center rounded-pill bg-accent px-5 font-semibold text-accent-on"
+              >
+                Crear el mío
+              </Link>
+            </aside>
           )}
-        </section>
-      )}
-
-      {compareVersions && (
-        <CompareView a={compareVersions[0]} b={compareVersions[1]} onClose={() => setCompare(null)} />
-      )}
-
-      {/* Multi-select bar */}
-      {isOwner && sel.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface-raised px-4 py-3 shadow-card backdrop-blur">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
-            <b className="mr-1 text-sm">
-              {sel.length} {sel.length === 1 ? "idea seleccionada" : "ideas seleccionadas"}
-            </b>
-            <Chip disabled={busy} onClick={() => run("regenerate", sel)}>↻ Regenerar</Chip>
-            <Chip disabled={busy} onClick={() => run("swap_photo", sel)}>⇄ Otras fotos</Chip>
-            <Chip disabled={busy} onClick={() => run("lock", sel, { locked: true })}>🔒 Fijar</Chip>
-            <Chip disabled={busy || !canRemove} onClick={() => run("remove_idea", removable)}>
-              ✕ Quitar
-            </Chip>
-            <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-sm text-cordillera">
-              Limpiar
-            </button>
-          </div>
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
 

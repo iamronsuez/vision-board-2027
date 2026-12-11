@@ -8,7 +8,7 @@ async function BoardLoader({ params }: { params: Promise<{ id: string }> }) {
 
 export default function BoardPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-bg">
       <Suspense fallback={<p className="p-8 text-center text-ink-muted">Cargando tablero…</p>}>
         <BoardLoader params={params} />
       </Suspense>
