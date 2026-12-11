@@ -32,7 +32,7 @@ export type IdeaPhoto = {
   page: number;
   credit: string | null;
   credit_url: string | null;
-  source: "unsplash" | "openverse" | "flux" | null;
+  source: "unsplash" | "pexels" | "wikimedia" | "openverse" | "flux" | null;
   license?: string | null;
 };
 

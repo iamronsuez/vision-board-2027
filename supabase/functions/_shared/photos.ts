@@ -1,4 +1,7 @@
-// Real photos per idea (spec §6 step 5): Unsplash (default) | Openverse | none (FLUX "documentary").
+// Real photos per idea (spec §6 step 5).
+// PHOTO_PROVIDER=auto (default) tries Pexels (if PEXELS_API_KEY) → Unsplash → Wikimedia Commons,
+// so a quota or outage in one never leaves the idea without a photo. Single providers also work:
+// pexels | unsplash | wikimedia | openverse | none (FLUX "documentary").
 import type { IdeaImage, IdeaPhoto } from "./types.ts";
 import { composePrompt } from "./types.ts";
 import { type Admin } from "./supabase.ts";
@@ -7,11 +10,80 @@ import { generateAndStore } from "./fal.ts";
 const TIMEOUT_MS = 8_000;
 const UTM = "utm_source=vision_board&utm_medium=referral";
 
-export type PhotoProvider = "unsplash" | "openverse" | "none";
+export type PhotoProvider = "auto" | "pexels" | "unsplash" | "wikimedia" | "openverse" | "none";
+const PROVIDERS: PhotoProvider[] = ["auto", "pexels", "unsplash", "wikimedia", "openverse", "none"];
 
 export function photoProvider(): PhotoProvider {
-  const p = (Deno.env.get("PHOTO_PROVIDER") ?? "unsplash").toLowerCase();
-  return p === "openverse" || p === "none" ? p : "unsplash";
+  const p = (Deno.env.get("PHOTO_PROVIDER") ?? "auto").toLowerCase() as PhotoProvider;
+  return PROVIDERS.includes(p) ? p : "auto";
+}
+
+async function pexels(query: string, page: number): Promise<IdeaPhoto> {
+  const key = Deno.env.get("PEXELS_API_KEY");
+  if (!key) throw new Error("PEXELS_API_KEY not set");
+  const url =
+    `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}` +
+    `&per_page=1&page=${page}&orientation=landscape`;
+  const res = await fetch(url, { headers: { Authorization: key }, signal: AbortSignal.timeout(4_000) });
+  if (!res.ok) throw new Error(`pexels ${res.status}`);
+  const data = await res.json();
+  const r = data.photos?.[0];
+  if (!r) throw new Error(`pexels: no results for "${query}" page ${page}`);
+  return {
+    url: r.src?.large2x ?? r.src?.large ?? r.src?.original ?? null,
+    query,
+    page,
+    credit: r.photographer ?? null,
+    credit_url: r.photographer_url ?? r.url ?? null,
+    source_url: r.url ?? null,
+    source: "pexels",
+    license: "Licencia Pexels",
+  };
+}
+
+// Wikimedia search sometimes surfaces scans, maps or diagrams; skip those and portrait crops.
+const WIKI_SKIP = /\b(scan|document|map|diagram|logo|chart|poster|page|letter|EFTA\d+|pdf|svg)\b/i;
+const stripTags = (html: string) => html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+
+async function wikimedia(query: string, page: number): Promise<IdeaPhoto> {
+  const params = new URLSearchParams({
+    action: "query",
+    format: "json",
+    generator: "search",
+    gsrnamespace: "6",
+    gsrsearch: `filetype:bitmap ${query}`,
+    gsrlimit: "8",
+    gsroffset: String((Math.max(1, page) - 1) * 8),
+    prop: "imageinfo",
+    iiprop: "url|size|extmetadata",
+    iiurlwidth: "1280",
+  });
+  const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`, {
+    headers: { "User-Agent": "VisionBoard2027/1.0 (hackathon demo)" },
+    signal: AbortSignal.timeout(4_000),
+  });
+  if (!res.ok) throw new Error(`wikimedia ${res.status}`);
+  const data = await res.json();
+  type Page = { index: number; title: string; imageinfo?: Record<string, any>[] };
+  const pages = (Object.values(data.query?.pages ?? {}) as Page[]).sort((a, b) => a.index - b.index);
+  const pick = pages.find((p) => {
+    const ii = p.imageinfo?.[0];
+    return ii && ii.width >= 800 && ii.width >= ii.height * 1.15 && !WIKI_SKIP.test(p.title);
+  });
+  const ii = pick?.imageinfo?.[0];
+  if (!pick || !ii) throw new Error(`wikimedia: no usable results for "${query}" page ${page}`);
+  const meta = ii.extmetadata ?? {};
+  const artist = meta.Artist?.value ? stripTags(String(meta.Artist.value)).slice(0, 80) : null;
+  return {
+    url: ii.thumburl ?? ii.url ?? null,
+    query,
+    page,
+    credit: artist || "Wikimedia Commons",
+    credit_url: ii.descriptionurl ?? null,
+    source_url: ii.descriptionurl ?? null,
+    source: "wikimedia",
+    license: meta.LicenseShortName?.value ? stripTags(String(meta.LicenseShortName.value)) : null,
+  };
 }
 
 function withUtm(url: string): string {
@@ -26,7 +98,7 @@ async function unsplash(query: string, page: number): Promise<IdeaPhoto> {
     `&per_page=1&page=${page}&orientation=landscape`;
   const res = await fetch(url, {
     headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(4_000),
   });
   if (!res.ok) throw new Error(`unsplash ${res.status}`);
   const data = await res.json();
@@ -84,6 +156,24 @@ export async function findPhoto(
   opts: { query: string; page: number; boardId: string; ideaId: string; n: number; image: IdeaImage },
 ): Promise<IdeaPhoto> {
   const provider = photoProvider();
+  if (provider === "auto") {
+    const chain = [
+      ...(Deno.env.get("PEXELS_API_KEY") ? [pexels] : []),
+      ...(Deno.env.get("UNSPLASH_ACCESS_KEY") ? [unsplash] : []),
+      wikimedia,
+    ];
+    const errors: string[] = [];
+    for (const fn of chain) {
+      try {
+        return await fn(opts.query, opts.page);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+    throw new Error(errors.join(" · "));
+  }
+  if (provider === "pexels") return await pexels(opts.query, opts.page);
+  if (provider === "wikimedia") return await wikimedia(opts.query, opts.page);
   if (provider === "unsplash") return await unsplash(opts.query, opts.page);
   if (provider === "openverse") return await openverse(opts.query, opts.page);
   const url = await generateAndStore(admin, {

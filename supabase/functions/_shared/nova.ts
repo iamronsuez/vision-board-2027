@@ -7,7 +7,9 @@ import { createAnthropic } from "npm:@ai-sdk/anthropic@4.0.119";
 import type { Idea } from "./types.ts";
 import type { Timing } from "./timing.ts";
 
-const MODEL = "claude-opus-5-5";
+// Sonnet 5.5 with thinking off (`between_tools` is its lowest setting) and low effort:
+// Nova's turns are short structured outputs, so speed matters more than depth here.
+const MODEL = "claude-sonnet-5-5";
 const TIMEOUT_MS = 12_000;
 
 export const SYSTEM_PROMPT = `Eres Nova, una guía cálida y cercana que ayuda a personas en Santiago a imaginar sus ideas para 2027 y a iterar su vision board. Responde en español de Chile, tuteando, con entusiasmo y en máximo dos frases. Sin emojis ni signos de exclamación dobles. Cambia solo lo que la persona pide y respeta las piezas fijadas. Las afirmaciones van en presente y primera persona ("Cruzo la meta de mi primera maratón"). Los prompts de imagen van en inglés, visuales, sin texto, marcas ni personas reales. Las búsquedas de fotos (query) van en inglés, de 2 a 4 palabras concretas. Si la meta es dañina o trata de otra persona sin su consentimiento, redirígela con cortesía.`;
@@ -72,6 +74,8 @@ async function ask<T extends z.ZodType>(
         max_tokens: maxTokens,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
+        // deno-lint-ignore no-explicit-any
+        thinking: { type: "between_tools" } as any,
         output_config: { effort: "low", format: betaZodOutputFormat(schema) },
         system: SYSTEM_PROMPT,
         messages,
@@ -126,7 +130,12 @@ async function askStream<T extends z.ZodObject<{ reply: z.ZodString }>>(
       maxOutputTokens: maxTokens,
       output: Output.object({ schema }),
       providerOptions: {
-        anthropic: { effort: "low", structuredOutputMode: "outputFormat", fallbacks: "default" },
+        anthropic: {
+          effort: "low",
+          thinking: { type: "between_tools" },
+          structuredOutputMode: "outputFormat",
+          fallbacks: "default",
+        },
       },
       timeout: { firstChunkMs: FIRST_CHUNK_MS, totalMs: STREAM_TOTAL_MS },
       maxRetries: 0,

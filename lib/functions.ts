@@ -1,8 +1,18 @@
 "use client";
 // Thin client wrappers around the Edge Functions (spec §6–7).
+import { FunctionRegion } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import type { CoachReply, IterateRequest } from "@/lib/board";
 import type { Database } from "@/types/database";
+
+/**
+ * Run Edge Functions next to the database (us-east-1). Left to the nearest region, a visitor in
+ * Santiago lands in sa-east-1 and every DB / Claude / FLUX call pays a ~120 ms cross-continent hop
+ * (measured: board creation 9.6 s → 4.5 s, a Nova edit 14 s → 8 s). Local dev has no regions.
+ */
+const PINNED = !/127\.0\.0\.1|localhost/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+const FUNCTION_REGION = PINNED ? FunctionRegion.UsEast1 : undefined;
+const REGION_QUERY = PINNED ? "?forceFunctionRegion=us-east-1" : "";
 
 export type BoardVersion = Database["public"]["Tables"]["board_versions"]["Row"];
 export type Board = Database["public"]["Tables"]["boards"]["Row"];
@@ -59,7 +69,7 @@ export async function iterate(
   req: IterateRequest,
 ): Promise<{ version?: BoardVersion | null; ok?: boolean; reply?: string }> {
   const supabase = createClient();
-  const { data, error } = await supabase.functions.invoke("iterate", { body: req });
+  const { data, error } = await supabase.functions.invoke("iterate", { body: req, region: FUNCTION_REGION });
   if (error) throw await toFunctionError(error);
   return data;
 }
@@ -70,7 +80,7 @@ export async function coach(body: {
   areas?: string[];
 }): Promise<CoachReply & { fallback?: boolean }> {
   const supabase = createClient();
-  const { data, error } = await supabase.functions.invoke("coach", { body });
+  const { data, error } = await supabase.functions.invoke("coach", { body, region: FUNCTION_REGION });
   if (error) throw await toFunctionError(error);
   return data as CoachReply & { fallback?: boolean };
 }
@@ -95,7 +105,7 @@ async function streamFunction<T>(
   const token = data.session?.access_token;
   if (!token) throw new FunctionError("Sesión inválida", 401);
 
-  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/${name}`, {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/${name}${REGION_QUERY}`, {
     method: "POST",
     headers: {
       apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,

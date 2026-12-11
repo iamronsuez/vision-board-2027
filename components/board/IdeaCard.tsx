@@ -36,6 +36,20 @@ export function PhotoCredit({ idea, className = "", inline = false }: { idea: Id
       </Tag>
     );
   }
+  if (p.source === "pexels") {
+    return (
+      <Tag className={`text-xs leading-4 text-ink-muted ${className}`}>
+        Foto de{" "}
+        <a href={p.credit_url ?? "https://www.pexels.com"} target="_blank" rel="noreferrer" className="underline">
+          {p.credit}
+        </a>{" "}
+        en{" "}
+        <a href="https://www.pexels.com" target="_blank" rel="noreferrer" className="underline">
+          Pexels
+        </a>
+      </Tag>
+    );
+  }
   return (
     <Tag className={`text-xs leading-4 text-ink-muted ${className}`}>
       Foto:{" "}
