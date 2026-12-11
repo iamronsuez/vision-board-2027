@@ -13,6 +13,7 @@ import {
 } from "./data";
 import { WallCard, polaroidMetrics } from "./wall-card";
 import { QrPanel } from "./qr-panel";
+import { BoardDetail } from "./board-detail";
 import { Ticker, type TickerItem } from "./ticker";
 
 const MAX_CARDS = 12;
@@ -190,6 +191,30 @@ export function WallScreen() {
   }, [hasCards]);
   const fit = area && cards.length > 0 ? fitGrid(cards.length, area.w, area.h) : null;
 
+  // Detail view: ?board=<id> so a specific board can be linked or reopened after reload.
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    setOpenId(new URLSearchParams(window.location.search).get("board"));
+  }, []);
+  const openBoard = useCallback((id: string | null) => {
+    setOpenId(id);
+    const u = new URL(window.location.href);
+    if (id) u.searchParams.set("board", id);
+    else u.searchParams.delete("board");
+    window.history.replaceState(null, "", u);
+  }, []);
+  const closeDetail = useCallback(() => openBoard(null), [openBoard]);
+  const openBoardRow = openId ? boards.get(openId) : undefined;
+  const openVersions = useMemo(
+    () => (openId ? Array.from(versions.values()).filter((v) => v.board_id === openId) : []),
+    [openId, versions],
+  );
+  const openIdx = cards.findIndex((c) => c.board.id === openId);
+  const step = (d: number) =>
+    openIdx >= 0 && cards.length > 1
+      ? () => openBoard(cards[(openIdx + d + cards.length) % cards.length].board.id)
+      : undefined;
+
   // Ideas on the wall = ideas in every board's current head (falls back to 0 until loaded).
   const ideaCount = useMemo(() => {
     let n = 0;
@@ -255,15 +280,22 @@ export function WallScreen() {
                   }}
                 >
                   {cards.map(({ board, head, strip }) => (
-                    <WallCard
+                    <button
                       key={board.id}
-                      id={board.id}
-                      name={board.display_name}
-                      head={head}
-                      strip={strip}
-                      fresh={fresh.has(board.id)}
-                      width={fit.width}
-                    />
+                      type="button"
+                      onClick={() => openBoard(board.id)}
+                      aria-label={`Ver el tablero de ${board.display_name}`}
+                      className="group block rounded-[3px] text-left outline-none transition-transform duration-300 hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-[#E2765C]"
+                    >
+                      <WallCard
+                        id={board.id}
+                        name={board.display_name}
+                        head={head}
+                        strip={strip}
+                        fresh={fresh.has(board.id)}
+                        width={fit.width}
+                      />
+                    </button>
                   ))}
                 </div>
               )}
@@ -275,6 +307,15 @@ export function WallScreen() {
         </div>
       </div>
       <Ticker items={ticker} />
+      {openBoardRow && (
+        <BoardDetail
+          board={openBoardRow}
+          versions={openVersions}
+          onClose={closeDetail}
+          onPrev={step(-1)}
+          onNext={step(1)}
+        />
+      )}
     </div>
   );
 }

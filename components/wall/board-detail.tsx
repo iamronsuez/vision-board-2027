@@ -1,0 +1,213 @@
+"use client";
+
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { PhotoCredit } from "@/components/board/IdeaCard";
+import { sized } from "@/lib/img";
+import { ideaSrc, ideasOf, type BoardRow, type VersionRow } from "./data";
+import { VersionThumb } from "./mini-mosaic";
+
+const FALLBACK = ["#E2765C", "#F1ECE7", "#D9C2AA", "#C9A27E", "#EFEAE5"];
+
+/** Columns for n ideas so the sheet fits the screen without scrolling. */
+function colsFor(n: number) {
+  if (n <= 3) return Math.max(1, n);
+  if (n === 4) return 2;
+  return 3;
+}
+
+type Props = {
+  board: BoardRow;
+  versions: VersionRow[]; // every version of this board, any order
+  onClose: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+};
+
+/** Full-screen detail of one board over the cork: ideas large, affirmations, version history, QR to open it. */
+export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props) {
+  const history = useMemo(() => [...versions].sort((a, b) => a.n - b.n), [versions]);
+  const head = history.find((v) => v.id === board.head_version_id) ?? history[history.length - 1];
+  const [viewId, setViewId] = useState<string | null>(null); // null = follow head (live)
+  const shown = (viewId && history.find((v) => v.id === viewId)) || head;
+  const ideas = ideasOf(shown);
+  const cols = colsFor(ideas.length);
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const base = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
+    setUrl(`${base.replace(/\/$/, "")}/board/${board.id}`);
+    setViewId(null);
+  }, [board.id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft") onPrev?.();
+      else if (e.key === "ArrowRight") onNext?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, onPrev, onNext]);
+
+  const isOld = !!shown && !!head && shown.id !== head.id;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal
+      aria-label={`Tablero de ${board.display_name}`}
+      className="wall-fade-in fixed inset-0 z-50 flex items-center justify-center bg-[rgba(34,26,20,.62)] p-3 backdrop-blur-[3px] md:px-16 md:py-10"
+      onClick={onClose}
+    >
+      {onPrev && (
+        <NavButton side="left" onClick={onPrev} label="Tablero anterior" />
+      )}
+      {onNext && (
+        <NavButton side="right" onClick={onNext} label="Tablero siguiente" />
+      )}
+      <div
+        className="flex h-full max-h-[1000px] w-full max-w-[1500px] flex-col overflow-hidden rounded-[6px] bg-[#FFFFFF] shadow-[0_24px_60px_rgba(0,0,0,.45)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* header */}
+        <header className="flex shrink-0 items-start gap-4 border-b border-[#EFE8E2] px-5 pb-4 pt-5 md:gap-6 md:px-8 md:pt-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-hand text-[36px] leading-[38px] text-[#2A1E16] md:text-[52px] md:leading-[52px]">
+              El 2027 de {board.display_name}
+            </h2>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-[#6B5747]">
+              {shown && (
+                <span className="rounded-full bg-[#F7EEE9] px-3 py-0.5 font-semibold text-[#B9543C]">
+                  v{shown.n} · {shown.label}
+                </span>
+              )}
+              <span>
+                {ideas.length} {ideas.length === 1 ? "idea" : "ideas"} · {history.length}{" "}
+                {history.length === 1 ? "versión" : "versiones"}
+              </span>
+              {isOld && (
+                <button className="font-semibold text-[#E2765C] underline" onClick={() => setViewId(null)}>
+                  Ver la versión actual
+                </button>
+              )}
+            </p>
+          </div>
+          {url && (
+            <a href={url} target="_blank" rel="noreferrer" className="hidden shrink-0 items-center gap-3 text-right md:flex">
+              <span className="text-[13px] leading-4 text-[#6B5747]">
+                Escanea para
+                <br />
+                abrir este tablero
+              </span>
+              <span className="rounded-[8px] bg-[#FAF7F4] p-1.5">
+                <QRCodeSVG value={url} size={76} bgColor="#FAF7F4" fgColor="#221A14" level="M" />
+              </span>
+            </a>
+          )}
+          <button
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#F4EFEA] text-[22px] leading-none text-[#2A1E16] hover:bg-[#EADFD6]"
+          >
+            ×
+          </button>
+        </header>
+
+        {/* ideas */}
+        <div className="relative min-h-0 flex-1 overflow-auto px-5 py-5 md:px-8 md:py-6">
+          {ideas.length === 0 ? (
+            <p className="grid h-full place-items-center font-hand text-[36px] text-[#9C8B7E]">
+              Imaginando su 2027…
+            </p>
+          ) : (
+            <div
+              className="grid gap-6 md:h-full md:min-h-[420px] md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] md:[grid-template-rows:repeat(var(--rows),minmax(220px,1fr))]"
+              style={{ "--cols": cols, "--rows": Math.ceil(ideas.length / cols) } as CSSProperties}
+            >
+              {ideas.map((idea, i) => {
+                const src = ideaSrc(idea);
+                return (
+                  <figure key={idea.idea_id ?? i} className="flex min-h-0 flex-col">
+                    <div
+                      className="relative aspect-[4/3] min-h-0 overflow-hidden rounded-[4px] md:aspect-auto md:flex-1"
+                      style={{ background: FALLBACK[i % FALLBACK.length] }}
+                    >
+                      {src && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={src}
+                          src={sized(src, cols === 1 ? 1024 : 800)}
+                          alt={idea.title}
+                          className="wall-fade-in absolute inset-0 h-full w-full object-cover"
+                          decoding="async"
+                        />
+                      )}
+                      {shown?.status === "pending" && <div className="vb-shimmer absolute inset-0" />}
+                      <span className="absolute left-3 top-3 rounded-full bg-[rgba(255,255,255,.92)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[.08em] text-[#B9543C]">
+                        {idea.area}
+                      </span>
+                    </div>
+                    <figcaption className="shrink-0 pt-3">
+                      <p className="truncate text-[18px] font-semibold leading-6 text-[#221A14]">{idea.title}</p>
+                      {idea.affirmation && (
+                        <p className="mt-0.5 line-clamp-2 font-hand text-[26px] leading-[28px] text-[#4A3A2E]">
+                          {idea.affirmation}
+                        </p>
+                      )}
+                      <PhotoCredit idea={idea} className="mt-1 text-[#9C8B7E]" />
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* history */}
+        {history.length > 1 && (
+          <footer className="flex shrink-0 items-center gap-4 overflow-x-auto border-t border-[#EFE8E2] bg-[#FBF8F5] px-5 py-3 md:px-8">
+            <span className="shrink-0 text-[13px] font-semibold uppercase tracking-[.08em] text-[#9C8B7E]">
+              Evolución
+            </span>
+            {history.map((v) => {
+              const current = v.id === shown?.id;
+              return (
+                <button
+                  key={v.id}
+                  onClick={() => setViewId(v.id === head?.id ? null : v.id)}
+                  className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left transition-colors ${
+                    current ? "bg-[#FFFFFF] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "hover:bg-[#F1EAE4]"
+                  }`}
+                >
+                  <VersionThumb ideas={ideasOf(v)} current={current} size={30} />
+                  <span className="text-[13px] leading-4">
+                    <b className="text-[#221A14]">v{v.n}</b>
+                    <span className="block max-w-[160px] truncate text-[#6B5747]">{v.label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NavButton({ side, onClick, label }: { side: "left" | "right"; onClick: () => void; label: string }) {
+  return (
+    <button
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={`absolute top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-[rgba(255,255,255,.9)] text-[26px] leading-none text-[#2A1E16] shadow-[0_6px_16px_rgba(0,0,0,.3)] hover:bg-[#FFFFFF] md:grid ${
+        side === "left" ? "left-1 md:left-2" : "right-1 md:right-2"
+      }`}
+    >
+      {side === "left" ? "‹" : "›"}
+    </button>
+  );
+}
