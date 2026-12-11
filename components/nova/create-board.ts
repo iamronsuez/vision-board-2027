@@ -21,7 +21,7 @@ export async function createBoard(input: {
     .insert({
       user_id: userId,
       display_name: input.displayName.trim().slice(0, 40),
-      coach_transcript: (input.transcript ?? []) as unknown as Json,
+      coach_transcript: (input.transcript ?? []) as unknown as NonNullable<Json>,
     })
     .select("id")
     .single();

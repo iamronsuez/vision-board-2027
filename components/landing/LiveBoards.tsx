@@ -1,8 +1,8 @@
 "use client";
 // Landing preview of the room's boards (Galería): latest heads as Pinterest-style
 // cards, updated live via Realtime. Self-contained so the wall can evolve freely.
+import { VImage } from "@/components/ui/v-image";
 import Link from "next/link";
-import { sized } from "@/lib/img";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Idea, Layout } from "@/lib/board";
@@ -127,11 +127,12 @@ export function LiveBoards() {
                   className={`group relative block overflow-hidden rounded-card bg-chip ${HEIGHTS[i % HEIGHTS.length]}`}
                 >
                   {src && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={sized(src, 480)}
+                    <VImage
+                      src={src}
                       alt=""
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      sizes="(max-width: 768px) 50vw, 200px"
+                      eager={i < 4}
+                      className="transition-[transform,opacity] duration-500 group-hover:scale-[1.03]"
                     />
                   )}
                   <span className="absolute left-2.5 top-2.5 rounded-pill bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-[#221A14]">

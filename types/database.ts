@@ -7,6 +7,11 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
   graphql_public: {
     Tables: {
       [_ in never]: never
@@ -41,20 +46,21 @@ export type Database = {
           error: string | null
           id: string
           label: string
-          layout: Json
+          layout: NonNullable<Json>
           modifiers: string[]
           n: number
           op: string
           parent_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           board_id: string
           created_at?: string
           error?: string | null
           id?: string
           label: string
-          layout: Json
+          layout: NonNullable<Json>
           modifiers?: string[]
           n: number
           op: string
@@ -67,7 +73,7 @@ export type Database = {
           error?: string | null
           id?: string
           label?: string
-          layout?: Json
+          layout?: NonNullable<Json>
           modifiers?: string[]
           n?: number
           op?: string
@@ -93,7 +99,7 @@ export type Database = {
       }
       boards: {
         Row: {
-          coach_transcript: Json
+          coach_transcript: NonNullable<Json>
           created_at: string
           display_name: string
           head_version_id: string | null
@@ -101,8 +107,9 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          coach_transcript?: Json
+          coach_transcript?: NonNullable<Json>
           created_at?: string
           display_name: string
           head_version_id?: string | null
@@ -111,7 +118,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          coach_transcript?: Json
+          coach_transcript?: NonNullable<Json>
           created_at?: string
           display_name?: string
           head_version_id?: string | null
@@ -129,12 +136,127 @@ export type Database = {
           },
         ]
       }
+      photos: {
+        Row: {
+          area: string | null
+          caption: string | null
+          colors: string[]
+          created_at: string
+          credit: string | null
+          credit_url: string | null
+          embedding: string | null
+          error: string | null
+          fts: unknown
+          height: number | null
+          id: string
+          kind: string
+          license: string | null
+          mood: string | null
+          query: string | null
+          source: string
+          source_url: string | null
+          status: string
+          storage_path: string | null
+          style: string[]
+          tags: string[]
+          url: string
+          uses: number
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          area?: string | null
+          caption?: string | null
+          colors?: string[]
+          created_at?: string
+          credit?: string | null
+          credit_url?: string | null
+          embedding?: string | null
+          error?: string | null
+          fts?: never
+          height?: number | null
+          id?: string
+          kind?: string
+          license?: string | null
+          mood?: string | null
+          query?: string | null
+          source: string
+          source_url?: string | null
+          status?: string
+          storage_path?: string | null
+          style?: string[]
+          tags?: string[]
+          url: string
+          uses?: number
+          width?: number | null
+        }
+        Update: {
+          area?: string | null
+          caption?: string | null
+          colors?: string[]
+          created_at?: string
+          credit?: string | null
+          credit_url?: string | null
+          embedding?: string | null
+          error?: string | null
+          fts?: never
+          height?: number | null
+          id?: string
+          kind?: string
+          license?: string | null
+          mood?: string | null
+          query?: string | null
+          source?: string
+          source_url?: string | null
+          status?: string
+          storage_path?: string | null
+          style?: string[]
+          tags?: string[]
+          url?: string
+          uses?: number
+          width?: number | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      match_photos: {
+        Args: {
+          exclude_urls?: string[]
+          match_count?: number
+          match_kind?: string
+          min_similarity?: number
+          query_embedding: string
+          query_text: string
+        }
+        Returns: {
+          area: string
+          caption: string
+          credit: string
+          credit_url: string
+          id: string
+          license: string
+          score: number
+          similarity: number
+          source: string
+          source_url: string
+          tags: string[]
+          url: string
+        }[]
+      }
+      photo_search_text: {
+        Args: {
+          area: string
+          caption: string
+          mood: string
+          query: string
+          tags: string[]
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
@@ -270,4 +392,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

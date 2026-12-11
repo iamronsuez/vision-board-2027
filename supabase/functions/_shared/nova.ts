@@ -214,3 +214,48 @@ export async function completeIdea(area: string, title: string | undefined, exis
   const out = await ask(CoachReplySchema, [{ role: "user", content }], 1500);
   return out?.ideas?.[0] ?? null;
 }
+
+export const ImageTraitsSchema = z.object({
+  usable: z
+    .boolean()
+    .describe("false if the image is mostly text, a document, a screenshot, a map/diagram, has a big watermark, or is inappropriate for a public vision board"),
+  caption: z.string().describe("One concrete English sentence describing what is visible (subject, setting, light)"),
+  area: z.string().describe("Vision-board area it fits best, exactly one of: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas"),
+  tags: z.array(z.string()).describe("6 to 10 lowercase English search tags (objects, place, activity, season, time of day)"),
+  mood: z.string().describe("One or two English words for the mood, e.g. 'calm', 'energetic', 'cozy'"),
+  colors: z.array(z.string()).describe("2 to 4 dominant colors as simple English names"),
+  style: z.array(z.string()).describe("Visual style words, e.g. photo, watercolor, cinematic, minimalist, vibrant, night, warm"),
+});
+export type ImageTraits = z.infer<typeof ImageTraitsSchema>;
+
+/** Characteristics for the photo library, read from the image itself by Claude vision. */
+export async function describeImage(url: string): Promise<ImageTraits | null> {
+  try {
+    const res = await anthropic().beta.messages.parse(
+      {
+        model: MODEL,
+        max_tokens: 600,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        // deno-lint-ignore no-explicit-any
+        thinking: { type: "between_tools" } as any,
+        output_config: { effort: "low", format: betaZodOutputFormat(ImageTraitsSchema) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image", source: { type: "url", url } },
+              { type: "text", text: "Catalog this image for a searchable vision-board photo library." },
+            ],
+          },
+        ],
+      },
+      { timeout: 20_000, maxRetries: 1 },
+    );
+    if (res.stop_reason === "refusal" || !res.parsed_output) return null;
+    return res.parsed_output as ImageTraits;
+  } catch (err) {
+    console.error("library: describe failed", err instanceof Error ? err.message : err);
+    return null;
+  }
+}

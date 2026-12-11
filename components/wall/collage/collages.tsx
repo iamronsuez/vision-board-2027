@@ -1,5 +1,6 @@
 "use client";
 
+import { VImage } from "@/components/ui/v-image";
 import { useEffect, useState } from "react";
 import type { Idea } from "@/lib/board";
 import { PhotoCredit } from "@/components/board/IdeaCard";
@@ -34,22 +35,12 @@ export function Collage({ mode, ...p }: Props & { mode: CollageMode }) {
 
 /** Image at an exact size whose aspect equals the photo's, so nothing is cropped. */
 function Photo({ idea, i, w, h, pending, rounded = 4 }: { idea: Idea; i: number; w?: number; h?: number; pending: boolean; rounded?: number }) {
-  const src = detailSrc(idea);
   return (
     <div
       className="relative overflow-hidden"
       style={{ width: w, height: h, borderRadius: rounded, background: FALLBACK[i % FALLBACK.length] }}
     >
-      {src && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={src}
-          src={src}
-          alt={idea.title}
-          className="wall-fade-in block h-full w-full object-cover"
-          decoding="async"
-        />
-      )}
+      <VImage src={ideaSrc(idea)} alt={idea.title} sizes={w ? `${Math.round(w)}px` : "50vw"} eager />
       {pending && <div className="vb-shimmer absolute inset-0" />}
     </div>
   );
@@ -177,7 +168,7 @@ function PolaroidCollage({ ideas, ratios, box, pending }: Props) {
 }
 
 /* ── 3. Mosaico: masonry columns, photos at natural height ────────────────────────── */
-function MasonryCollage({ ideas, box, pending }: Props) {
+function MasonryCollage({ ideas, ratios, box, pending }: Props) {
   const n = ideas.length;
   const cols = isNarrow(box) ? 1 : n <= 2 ? n : n === 4 ? 2 : n >= 8 && box.w > 1300 ? 4 : 3;
   return (
@@ -186,11 +177,11 @@ function MasonryCollage({ ideas, box, pending }: Props) {
         <figure key={idea.idea_id ?? i} className="mb-5 break-inside-avoid overflow-hidden rounded-[8px] bg-[#FBF8F5]">
           <div className="relative">
             {/* width 100%, height from the image itself */}
-            <div className="relative" style={{ background: FALLBACK[i % FALLBACK.length] }}>
-              {detailSrc(idea) && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={detailSrc(idea)} alt={idea.title} className="wall-fade-in block h-auto w-full" decoding="async" />
-              )}
+            <div
+              className="relative overflow-hidden"
+              style={{ background: FALLBACK[i % FALLBACK.length], aspectRatio: String(ratios[i] ?? 4 / 3) }}
+            >
+              <VImage src={ideaSrc(idea)} alt={idea.title} sizes={cols === 1 ? "90vw" : `${Math.round(100 / cols)}vw`} eager />
               {pending && <div className="vb-shimmer absolute inset-0" />}
             </div>
             <AreaTag area={idea.area} className="absolute left-2.5 top-2.5" />

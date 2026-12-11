@@ -4,6 +4,7 @@ import { Timing } from "../_shared/timing.ts";
 import { adminClient, getUser, type Admin } from "../_shared/supabase.ts";
 import { generateAndStore } from "../_shared/fal.ts";
 import { findPhoto } from "../_shared/photos.ts";
+import { background, ingest } from "../_shared/library.ts";
 import { completeIdea, novaPlan, type OnReply } from "../_shared/nova.ts";
 import { sseResponse, wantsStream } from "../_shared/stream.ts";
 import {
@@ -117,6 +118,8 @@ class Work {
   deferredIdeas = new Set<string>();
   errors: string[] = [];
   onProgress?: () => void;
+  /** Photo URLs already on the board — the library never hands out the same one twice. */
+  usedPhotos = new Set<string>();
   constructor(
     private admin: Admin,
     private boardId: string,
@@ -137,6 +140,10 @@ class Work {
         (url) => {
           idea.image.url = url;
           this.onProgress?.();
+          // Catalogue our own generation in the library (kind "generated"), in the background.
+          background(
+            ingest(this.admin, { kind: "generated", url, source: "flux", query: idea.image.prompt, area: idea.area }),
+          );
         },
         (err) => {
           idea.image.url = prev; // keep the parent's image (plan B)
@@ -154,9 +161,12 @@ class Work {
       ideaId: idea.idea_id,
       n: this.n,
       image: idea.image,
+      area: idea.area,
+      exclude: [...this.usedPhotos],
     }).then(
       (photo) => {
         idea.photo = photo;
+        if (photo.url) this.usedPhotos.add(photo.url);
       },
       (err) => {
         // keep the previous photo (or none) — only the page counter stays as it was
@@ -406,6 +416,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       // ---- 5. run only what the op touches, in parallel; never touch locked ideas
       // Photos are secondary: only `swap_photo` waits for them.
       const work = new Work(admin, board.id, version.n, op !== "swap_photo");
+      for (const i of layout.ideas) if (i.photo?.url) work.usedPhotos.add(i.photo.url);
       // Publish each image as it lands (Realtime → board + wall) instead of all at the end.
       let progress: Promise<unknown> = Promise.resolve();
       const pendingId = version.id;

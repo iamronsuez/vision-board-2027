@@ -1,4 +1,5 @@
 import type { Idea } from "@/lib/board";
+import { VImage } from "@/components/ui/v-image";
 import { sized } from "@/lib/img";
 import { ideaSrc } from "./data";
 
@@ -22,8 +23,6 @@ export function MiniMosaic({ ideas, px, radius = 2 }: { ideas: Idea[]; px: numbe
     return <div className="h-full w-full bg-[#F1ECE7]" style={{ borderRadius: radius }} />;
   }
   const cells = PLACEMENT[shown.length];
-  // Ask for ~2× the cell width so it stays crisp on HiDPI projectors, in coarse steps for caching.
-  const want = (full: boolean) => Math.min(1024, Math.ceil(((full ? px : px / 2) * 2) / 160) * 160);
   return (
     <div
       className="grid h-full w-full grid-cols-2 grid-rows-2 gap-[3px] overflow-hidden"
@@ -37,15 +36,12 @@ export function MiniMosaic({ ideas, px, radius = 2 }: { ideas: Idea[]; px: numbe
             className={`relative min-h-0 overflow-hidden ${cells[i]}`}
             style={{ background: FALLBACK[i % FALLBACK.length] }}
           >
-            {src && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={sized(src, want(shown.length === 1))}
-                alt={idea.title ?? idea.area}
-                className="absolute inset-0 h-full w-full object-cover"
-                decoding="async"
-              />
-            )}
+            <VImage
+              src={src}
+              alt={idea.title ?? idea.area}
+              sizes={`${Math.round(shown.length === 1 ? px : px / 2)}px`}
+              eager
+            />
           </div>
         );
       })}

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ideasOf, type BoardRow, type VersionRow } from "./data";
 import { VersionThumb } from "./mini-mosaic";
-import { COLLAGE_MODES, Collage, detailSrc, type CollageMode } from "./collage/collages";
+import { COLLAGE_MODES, Collage, type CollageMode } from "./collage/collages";
+import { ratioProbeSrc } from "@/components/ui/v-image";
+import { ideaSrc } from "./data";
 
 const MODE_KEY = "vb-detail-collage";
 const DEFAULT_RATIO = 4 / 3; // FLUX output (landscape_4_3) until the real size is known
@@ -42,7 +44,7 @@ export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props)
   const requested = useRef(new Set<string>());
   useEffect(() => {
     for (const idea of ideas) {
-      const src = detailSrc(idea);
+      const src = ideaSrc(idea);
       if (!src || requested.current.has(src)) continue;
       requested.current.add(src);
       const im = new Image();
@@ -50,11 +52,11 @@ export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props)
         if (im.naturalWidth && im.naturalHeight)
           setRatioBySrc((m) => ({ ...m, [src]: im.naturalWidth / im.naturalHeight }));
       };
-      im.src = src;
+      im.src = ratioProbeSrc(src);
     }
   }, [ideas]);
   const ratios = ideas.map((idea) => {
-    const src = detailSrc(idea);
+    const src = ideaSrc(idea);
     return (src && ratioBySrc[src]) || DEFAULT_RATIO;
   });
 

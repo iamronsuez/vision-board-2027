@@ -1,7 +1,7 @@
 "use client";
 
+import { VImage } from "@/components/ui/v-image";
 import type { BoardVersion } from "@/lib/functions";
-import { sized } from "@/lib/img";
 import type { Idea } from "@/lib/board";
 import { ideasOf } from "./use-board";
 
@@ -31,8 +31,7 @@ function Side({ v, changed }: { v: BoardVersion; changed: Set<string> }) {
             } ${changed.has(idea.idea_id) ? "outline outline-[3px] outline-offset-2 outline-accent" : ""}`}
           >
             {idea.image?.url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={sized(idea.image.url, 480)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <VImage src={idea.image.url} alt="" sizes={i === 0 ? "480px" : "240px"} />
             )}
             <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-b from-transparent to-black/55 px-2 pb-1 pt-4 text-[10px] font-medium text-white">
               {idea.area}

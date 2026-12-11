@@ -1,5 +1,6 @@
 "use client";
 
+import { VImage } from "@/components/ui/v-image";
 import { useEffect, useRef, useState } from "react";
 import { sized } from "@/lib/img";
 import { createPortal } from "react-dom";
@@ -163,17 +164,17 @@ export function IdeaCard({
       onClick={onClick}
     >
       {idea.image?.url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={sized(idea.image.url, 720)}
+        <VImage
+          src={idea.image.url}
           alt={idea.title}
+          sizes="(max-width: 768px) 50vw, 360px"
+          eager={index < 4}
           draggable={false}
-          className={`absolute inset-0 h-full w-full object-cover transition-[filter] ${generating && !idea.locked ? "blur-md saturate-[.6]" : ""}`}
+          className={`transition-[filter,opacity] ${generating && !idea.locked ? "blur-md saturate-[.6]" : ""}`}
         />
       )}
       {!idea.image?.url && photo && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={sized(photo.url, 720)} alt={idea.title} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+        <VImage src={photo.url} alt={idea.title} sizes="(max-width: 768px) 50vw, 360px" draggable={false} />
       )}
 
       {photo && idea.image?.url && (

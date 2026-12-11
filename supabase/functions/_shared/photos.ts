@@ -6,6 +6,7 @@ import type { IdeaImage, IdeaPhoto } from "./types.ts";
 import { composePrompt } from "./types.ts";
 import { type Admin } from "./supabase.ts";
 import { generateAndStore } from "./fal.ts";
+import { background, ingest, photoFromLibrary } from "./library.ts";
 
 const TIMEOUT_MS = 8_000;
 const UTM = "utm_source=vision_board&utm_medium=referral";
@@ -153,9 +154,57 @@ async function openverse(query: string, page: number): Promise<IdeaPhoto> {
  */
 export async function findPhoto(
   admin: Admin,
-  opts: { query: string; page: number; boardId: string; ideaId: string; n: number; image: IdeaImage },
+  opts: {
+    query: string;
+    page: number;
+    boardId: string;
+    ideaId: string;
+    n: number;
+    image: IdeaImage;
+    area?: string;
+    exclude?: string[]; // photos already on this board (never repeat one)
+  },
 ): Promise<IdeaPhoto> {
   const provider = photoProvider();
+  if (provider !== "none") {
+    // 1) our own library first: no quota, ~100 ms
+    const hit = await photoFromLibrary(admin, {
+      query: opts.query,
+      area: opts.area,
+      page: opts.page,
+      exclude: opts.exclude,
+    }).catch((e) => {
+      console.warn("library search failed", e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (hit) return hit;
+    // 2) external API; whatever it finds is catalogued for next time
+    const found = await external(admin, provider, opts);
+    if (found.url) {
+      background(
+        ingest(admin, {
+          kind: "photo",
+          url: found.url,
+          source: found.source as "pexels" | "unsplash" | "wikimedia" | "openverse",
+          source_url: found.source_url,
+          credit: found.credit,
+          credit_url: found.credit_url,
+          license: found.license,
+          query: opts.query,
+          area: opts.area,
+        }),
+      );
+    }
+    return found;
+  }
+  return await external(admin, provider, opts);
+}
+
+async function external(
+  admin: Admin,
+  provider: PhotoProvider,
+  opts: { query: string; page: number; boardId: string; ideaId: string; n: number; image: IdeaImage },
+): Promise<IdeaPhoto> {
   if (provider === "auto") {
     const chain = [
       ...(Deno.env.get("PEXELS_API_KEY") ? [pexels] : []),
