@@ -1,20 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { PhotoCredit } from "@/components/board/IdeaCard";
-import { sized } from "@/lib/img";
-import { ideaSrc, ideasOf, type BoardRow, type VersionRow } from "./data";
+import { ideasOf, type BoardRow, type VersionRow } from "./data";
 import { VersionThumb } from "./mini-mosaic";
+import { COLLAGE_MODES, Collage, detailSrc, type CollageMode } from "./collage/collages";
 
-const FALLBACK = ["#E2765C", "#F1ECE7", "#D9C2AA", "#C9A27E", "#EFEAE5"];
-
-/** Columns for n ideas so the sheet fits the screen without scrolling. */
-function colsFor(n: number) {
-  if (n <= 3) return Math.max(1, n);
-  if (n === 4) return 2;
-  return 3;
-}
+const MODE_KEY = "vb-detail-collage";
+const DEFAULT_RATIO = 4 / 3; // FLUX output (landscape_4_3) until the real size is known
 
 type Props = {
   board: BoardRow;
@@ -31,8 +24,53 @@ export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props)
   const [viewId, setViewId] = useState<string | null>(null); // null = follow head (live)
   const shown = (viewId && history.find((v) => v.id === viewId)) || head;
   const ideas = ideasOf(shown);
-  const cols = colsFor(ideas.length);
   const [url, setUrl] = useState<string | null>(null);
+
+  // Collage proposal, remembered on this screen.
+  const [mode, setMode] = useState<CollageMode>("galeria");
+  useEffect(() => {
+    const saved = localStorage.getItem(MODE_KEY) as CollageMode | null;
+    if (saved && COLLAGE_MODES.some((m) => m.id === saved)) setMode(saved);
+  }, []);
+  const pickMode = (m: CollageMode) => {
+    setMode(m);
+    localStorage.setItem(MODE_KEY, m);
+  };
+
+  // Native aspect ratio of every photo (we lay out around it instead of cropping).
+  const [ratioBySrc, setRatioBySrc] = useState<Record<string, number>>({});
+  const requested = useRef(new Set<string>());
+  useEffect(() => {
+    for (const idea of ideas) {
+      const src = detailSrc(idea);
+      if (!src || requested.current.has(src)) continue;
+      requested.current.add(src);
+      const im = new Image();
+      im.onload = () => {
+        if (im.naturalWidth && im.naturalHeight)
+          setRatioBySrc((m) => ({ ...m, [src]: im.naturalWidth / im.naturalHeight }));
+      };
+      im.src = src;
+    }
+  }, [ideas]);
+  const ratios = ideas.map((idea) => {
+    const src = detailSrc(idea);
+    return (src && ratioBySrc[src]) || DEFAULT_RATIO;
+  });
+
+  // Space available for the collage.
+  const hasIdeas = ideas.length > 0;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) =>
+      setBox({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasIdeas]);
 
   useEffect(() => {
     const base = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
@@ -114,52 +152,58 @@ export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props)
           </button>
         </header>
 
+        {/* collage proposals */}
+        <nav className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#EFE8E2] px-5 py-2.5 md:px-8">
+          <span className="mr-2 shrink-0 text-[12px] font-semibold uppercase tracking-[.08em] text-[#9C8B7E]">
+            Collage
+          </span>
+          {COLLAGE_MODES.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => pickMode(m.id)}
+              title={m.hint}
+              className={`shrink-0 rounded-full px-3.5 py-1 text-[14px] font-medium transition-colors ${
+                mode === m.id ? "bg-[#221A14] text-[#FFFFFF]" : "text-[#4A3A2E] hover:bg-[#F4EFEA]"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+          <span className="ml-3 hidden truncate text-[13px] text-[#9C8B7E] lg:inline">
+            {COLLAGE_MODES.find((m) => m.id === mode)?.hint}
+          </span>
+        </nav>
+
         {/* ideas */}
-        <div className="relative min-h-0 flex-1 overflow-auto px-5 py-5 md:px-8 md:py-6">
+        <div
+          className={`relative min-h-0 flex-1 overflow-auto px-5 py-5 md:px-8 md:py-6 ${
+            mode === "collage" ? "bg-[#D2B48F]" : ""
+          }`}
+          style={
+            mode === "collage"
+              ? {
+                  background:
+                    "radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.6px) 0 0 / 7px 7px, radial-gradient(ellipse at 50% 40%, #D8B995 0%, #C9A27E 70%, #BD946C 100%)",
+                }
+              : undefined
+          }
+        >
           {ideas.length === 0 ? (
             <p className="grid h-full place-items-center font-hand text-[36px] text-[#9C8B7E]">
               Imaginando su 2027…
             </p>
           ) : (
-            <div
-              className="grid gap-6 md:h-full md:min-h-[420px] md:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] md:[grid-template-rows:repeat(var(--rows),minmax(220px,1fr))]"
-              style={{ "--cols": cols, "--rows": Math.ceil(ideas.length / cols) } as CSSProperties}
-            >
-              {ideas.map((idea, i) => {
-                const src = ideaSrc(idea);
-                return (
-                  <figure key={idea.idea_id ?? i} className="flex min-h-0 flex-col">
-                    <div
-                      className="relative aspect-[4/3] min-h-0 overflow-hidden rounded-[4px] md:aspect-auto md:flex-1"
-                      style={{ background: FALLBACK[i % FALLBACK.length] }}
-                    >
-                      {src && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          key={src}
-                          src={sized(src, cols === 1 ? 1024 : 800)}
-                          alt={idea.title}
-                          className="wall-fade-in absolute inset-0 h-full w-full object-cover"
-                          decoding="async"
-                        />
-                      )}
-                      {shown?.status === "pending" && <div className="vb-shimmer absolute inset-0" />}
-                      <span className="absolute left-3 top-3 rounded-full bg-[rgba(255,255,255,.92)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[.08em] text-[#B9543C]">
-                        {idea.area}
-                      </span>
-                    </div>
-                    <figcaption className="shrink-0 pt-3">
-                      <p className="truncate text-[18px] font-semibold leading-6 text-[#221A14]">{idea.title}</p>
-                      {idea.affirmation && (
-                        <p className="mt-0.5 line-clamp-2 font-hand text-[26px] leading-[28px] text-[#4A3A2E]">
-                          {idea.affirmation}
-                        </p>
-                      )}
-                      <PhotoCredit idea={idea} className="mt-1 text-[#9C8B7E]" />
-                    </figcaption>
-                  </figure>
-                );
-              })}
+            <div ref={boxRef} className="h-full min-h-[300px]">
+              {box && (
+                <Collage
+                  key={mode}
+                  mode={mode}
+                  ideas={ideas}
+                  ratios={ratios}
+                  box={box}
+                  pending={shown?.status === "pending"}
+                />
+              )}
             </div>
           )}
         </div>
