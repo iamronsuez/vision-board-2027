@@ -168,7 +168,7 @@ export function IdeaCard({
           alt={`Foto: ${photo.query}`}
           title={photo.credit ? `Foto: ${photo.credit}${photo.license ? ` · ${photo.license}` : ""}` : undefined}
           draggable={false}
-          className="absolute left-2.5 top-2.5 h-16 w-16 rounded-[10px] border-2 border-white object-cover shadow-[0_4px_12px_rgba(0,0,0,.3)]"
+          className="absolute left-2.5 top-2.5 h-16 w-16 rounded-[10px] border-2 border-white object-cover shadow-[0_4px_12px_rgba(0,0,0,.3)] transition-opacity [@media(hover:hover)]:group-hover:opacity-0"
         />
       )}
 
@@ -203,7 +203,7 @@ export function IdeaCard({
           </button>
 
           {/* Desktop: hover bar */}
-          <div className="absolute right-[46px] top-2.5 z-[2] flex flex-wrap justify-end gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden">
+          <div className="absolute left-2.5 right-[46px] top-2.5 z-[2] flex flex-wrap justify-end gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden">
             {!idea.locked && (
               <>
                 <Tb label="Regenerar imagen" onClick={() => act({ op: "regenerate" })}>

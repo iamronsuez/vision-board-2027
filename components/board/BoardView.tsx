@@ -193,7 +193,7 @@ export function BoardView({ boardId }: { boardId: string }) {
           <div className="min-w-0">
             {isOwner && sel.length > 0 ? (
               <div className="sticky top-[62px] z-20 mb-3 rounded-[14px] bg-accent-soft px-3 py-2.5 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-[859px]:-mx-3 max-[859px]:flex-nowrap max-[859px]:overflow-x-auto max-[859px]:px-3 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
                   <b className="mr-1 text-accent">
                     {sel.length} {sel.length === 1 ? "idea seleccionada" : "ideas seleccionadas"}
                   </b>
@@ -205,7 +205,7 @@ export function BoardView({ boardId }: { boardId: string }) {
                   <Chip onClick={() => setSelected(new Set())}>Limpiar</Chip>
                 </div>
                 {selStyles && (
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2 flex flex-wrap gap-2 max-[859px]:-mx-3 max-[859px]:flex-nowrap max-[859px]:overflow-x-auto max-[859px]:px-3 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
                     {Object.keys(MODIFIERS).map((m) => (
                       <Chip key={m} disabled={busy} onClick={() => run("restyle", sel, { modifier: m })}>
                         {cap(m)}
@@ -455,7 +455,7 @@ export function BoardView({ boardId }: { boardId: string }) {
                   finanzas», «otra foto para carrera», «acuarela».
                 </p>
                 {/* Mobile quick replies */}
-                <div className="-mx-1 mt-2 hidden gap-1.5 overflow-x-auto px-1 pb-0.5 max-[859px]:flex">
+                <div className="-mx-1 mt-2 hidden gap-1.5 overflow-x-auto px-1 pb-0.5 max-[859px]:flex [&>*]:shrink-0 [&>*]:whitespace-nowrap">
                   {QUICK_REPLIES.map((q) => (
                     <Chip key={q} disabled={busy || novaDisabled} onClick={() => askNova(q)}>
                       {q}
