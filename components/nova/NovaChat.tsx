@@ -22,10 +22,27 @@ export function NovaChat() {
   const [transcript, setTranscript] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [ideas, setIdeas] = useState<IdeaSeed[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); // waiting on Nova
+  const [creating, setCreating] = useState(false);
   const [live, setLive] = useState(""); // Nova's reply as it streams in
   const [error, setError] = useState<string | null>(null);
+  const [slow, setSlow] = useState(0); // 0 = ok, 1 = taking a while, 2 = offer to continue without Nova
   const endRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<(() => void) | null>(null);
+
+  // While Nova hasn't produced a token, escalate feedback so the chat never feels frozen.
+  useEffect(() => {
+    if (!busy || live) {
+      setSlow(0);
+      return;
+    }
+    const a = setTimeout(() => setSlow(1), 8000);
+    const b = setTimeout(() => setSlow(2), 18000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [busy, live]);
 
   useEffect(() => {
     ensureSession().catch((e) => setError(String(e.message ?? e)));
@@ -52,33 +69,45 @@ export function NovaChat() {
     setError(null);
     const next = [...history, { role: "user" as const, content: message }];
     setTranscript(next);
+    setStep((st) => (st === "areas" ? "chat" : st));
     setLive("");
+    let bailed = false;
+    const bail = new Promise<never>((_, rej) => {
+      abortRef.current = () => {
+        bailed = true;
+        rej(new Error("bail"));
+      };
+    });
     try {
       // The server gives Claude 12 s to start answering and 30 s in total (AI SDK timeouts).
       const res = await Promise.race([
-        coachStream({ message, transcript: history, areas }, (delta) => setLive((t) => t + delta)),
+        coachStream({ message, transcript: history, areas }, (delta) => {
+          if (!bailed) setLive((t) => t + delta);
+        }),
+        bail,
         new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 35000)),
       ]);
       if (res.fallback) {
-        // Claude unavailable → plan B: manual form.
-        setMode("manual");
+        // Claude unavailable → plan B: editable ideas per area.
+        fallbackToDefaults("Te propongo una idea por área. Edita las frases a tu gusto y creamos tu tablero.");
         return;
       }
-      const withReply = [...next, { role: "assistant" as const, content: res.reply }];
-      setTranscript(withReply);
-      if (res.ready && res.ideas?.length) {
+      setTranscript([...next, { role: "assistant" as const, content: res.reply }]);
+      if (res.ideas?.length) {
+        // Show Nova's proposal right away; further chat is optional refinement.
         setIdeas(res.ideas);
         setStep("review");
       } else {
-        // Max 2 follow-up turns, then we move on with what we have.
-        const userTurns = withReply.filter((m) => m.role === "user").length;
+        const userTurns = next.filter((m) => m.role === "user").length;
         if (userTurns >= 3) fallbackToDefaults("¡Listo! Te propongo estas ideas; edítalas a tu gusto.");
         else setStep("chat");
       }
     } catch {
-      // Network/timeout: keep the flow alive with area defaults the person can edit.
-      fallbackToDefaults("Te propongo una idea por área. Edita las frases a tu gusto y creamos tu tablero.");
+      // Network/timeout/bail: keep the flow alive with area defaults the person can edit.
+      if (ideas.length) setStep("review");
+      else fallbackToDefaults("Te propongo una idea por área. Edita las frases a tu gusto y creamos tu tablero.");
     } finally {
+      abortRef.current = null;
       setBusy(false);
       setLive("");
     }
@@ -97,21 +126,21 @@ export function NovaChat() {
   }
 
   async function create(seeds: IdeaSeed[], displayName: string, t: Msg[] = transcript) {
-    setBusy(true);
+    setCreating(true);
     setError(null);
     try {
       const { boardId } = await createBoard({ displayName, ideas: seeds, transcript: t });
       router.push(`/board/${boardId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
+      setCreating(false);
     }
   }
 
   if (mode === "manual") {
     return (
       <ManualForm
-        busy={busy}
+        busy={creating}
         error={error}
         onBack={() => setMode("nova")}
         onSubmit={(displayName, seeds) => create(seeds, displayName, [])}
@@ -152,7 +181,7 @@ export function NovaChat() {
             onClick={startChat}
             className="h-11 self-start rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
           >
-            {busy ? "Nova está pensando…" : `Continuar con ${areas.length} ${areas.length === 1 ? "área" : "áreas"}`}
+            {`Continuar con ${areas.length} ${areas.length === 1 ? "área" : "áreas"}`}
           </button>
         </div>
       )}
@@ -164,57 +193,83 @@ export function NovaChat() {
           </Bubble>
         ))}
 
-      {busy && (step !== "areas" || live) && <Bubble from="assistant">{live || "…"}</Bubble>}
+      {busy && (live ? <Bubble from="assistant">{live}<Caret /></Bubble> : <Typing />)}
 
-      {step === "chat" && (
-        <form
-          className="mt-2 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-        >
-          <input
-            value={input}
-            maxLength={MAX_MSG}
-            disabled={busy}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Escribe aquí…"
-            className="h-11 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3.5 text-ink outline-none focus:border-accent"
-          />
-          <button
-            disabled={busy || !input.trim()}
-            className="h-11 rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
-          >
-            Enviar
-          </button>
-        </form>
+      {busy && !live && slow > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+          <span>{slow === 1 ? "Nova está tardando un poco más de lo normal…" : "Nova sigue pensando."}</span>
+          {slow === 2 && (
+            <button
+              type="button"
+              onClick={() => abortRef.current?.()}
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              Seguir sin esperar
+            </button>
+          )}
+        </div>
       )}
 
-      {step === "review" && (
-        <div className="mt-2 flex flex-col gap-3">
+      {step === "review" && !busy && (
+        <div className="mt-1 flex flex-col gap-2.5">
+          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
+            Tus ideas · toca una frase para editarla
+          </p>
           {ideas.map((idea, i) => (
-            <label key={i} className="flex flex-col gap-1 rounded-card bg-surface-soft px-3.5 py-3">
+            <label key={i} className="flex flex-col gap-1 rounded-card bg-surface-soft px-3.5 py-3 focus-within:ring-2 focus-within:ring-accent-soft">
               <span className="text-xs font-medium text-ink-muted">{idea.area}</span>
-              <input
+              <textarea
                 value={idea.affirmation}
                 maxLength={120}
+                rows={Math.max(1, Math.ceil(idea.affirmation.length / 34))}
                 onChange={(e) =>
                   setIdeas((prev) => prev.map((x, j) => (j === i ? { ...x, affirmation: e.target.value } : x)))
                 }
-                className="w-full bg-transparent text-[15px] font-semibold text-ink outline-none"
+                className="w-full resize-none bg-transparent text-[15px] font-semibold leading-[21px] text-ink outline-none"
               />
             </label>
           ))}
           <button
             type="button"
-            disabled={busy || ideas.length === 0}
+            disabled={creating || ideas.length === 0}
             onClick={() => create(ideas, name || "Anónimo")}
-            className="h-11 self-start rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40"
+            className="mt-1 h-12 rounded-pill bg-accent px-5 font-semibold text-accent-on disabled:opacity-40 sm:self-start"
           >
-            {busy ? "Creando tu tablero…" : "Crear mi tablero"}
+            {creating ? "Creando tu tablero…" : `Crear mi tablero con ${ideas.length} ideas`}
           </button>
         </div>
+      )}
+
+      {(step === "chat" || step === "review") && (
+        <form
+          className="mt-1 flex flex-col gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          {step === "review" && !busy && (
+            <span className="text-xs text-ink-muted">¿Quieres ajustar algo? Pídeselo a Nova (opcional)</span>
+          )}
+          <div className="flex gap-2">
+            <input
+              value={input}
+              maxLength={MAX_MSG}
+              disabled={busy || creating}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={busy ? "Nova está escribiendo…" : step === "review" ? "Ej.: el viaje a Chiloé con mi perro" : "Escribe aquí…"}
+              className="h-11 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3.5 text-ink outline-none focus:border-accent disabled:bg-surface-soft"
+            />
+            <button
+              disabled={busy || !input.trim()}
+              className={`h-11 rounded-pill px-5 font-semibold disabled:opacity-40 ${
+                step === "review" ? "bg-chip text-ink" : "bg-accent text-accent-on"
+              }`}
+            >
+              Enviar
+            </button>
+          </div>
+        </form>
       )}
 
       {error && <p className="text-sm text-accent">{error}</p>}
@@ -229,6 +284,27 @@ export function NovaChat() {
       <div ref={endRef} />
     </div>
   );
+}
+
+function Typing() {
+  return (
+    <div
+      aria-label="Nova está escribiendo"
+      className="flex w-fit items-center gap-1.5 rounded-[22px] rounded-bl-[6px] bg-accent-soft px-4 py-4"
+    >
+      {[0, 150, 300].map((d) => (
+        <span
+          key={d}
+          className="h-2 w-2 animate-bounce rounded-full bg-accent opacity-70"
+          style={{ animationDelay: `${d}ms` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Caret() {
+  return <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-accent" />;
 }
 
 export function NovaHeader() {
