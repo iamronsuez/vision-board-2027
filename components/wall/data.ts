@@ -4,14 +4,14 @@ import type { Database } from "@/types/database";
 
 export type BoardRow = Pick<
   Database["public"]["Tables"]["boards"]["Row"],
-  "id" | "display_name" | "head_version_id" | "created_at"
+  "id" | "user_id" | "display_name" | "head_version_id" | "created_at"
 >;
 export type VersionRow = Pick<
   Database["public"]["Tables"]["board_versions"]["Row"],
   "id" | "board_id" | "parent_id" | "n" | "op" | "label" | "layout" | "status" | "created_at"
 >;
 
-export const BOARD_COLUMNS = "id, display_name, head_version_id, created_at";
+export const BOARD_COLUMNS = "id, user_id, display_name, head_version_id, created_at";
 export const VERSION_COLUMNS = "id, board_id, parent_id, n, op, label, layout, status, created_at";
 
 export function ideasOf(v: VersionRow | undefined | null): Idea[] {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
   BOARD_COLUMNS,
@@ -55,6 +56,11 @@ export function WallScreen() {
   const [iterations, setIterations] = useState(0);
   const [ticker, setTicker] = useState<TickerItem[]>([]);
   const [live, setLive] = useState(false);
+  // Who is looking: boards created in this browser get an "Editar" button (no sign-in here).
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setMe(data.session?.user.id ?? null));
+  }, [supabase]);
   const boardsRef = useRef(boards);
   boardsRef.current = boards;
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -280,22 +286,31 @@ export function WallScreen() {
                   }}
                 >
                   {cards.map(({ board, head, strip }) => (
-                    <button
-                      key={board.id}
-                      type="button"
-                      onClick={() => openBoard(board.id)}
-                      aria-label={`Ver el tablero de ${board.display_name}`}
-                      className="group block rounded-[3px] text-left outline-none transition-transform duration-300 hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-[#E2765C]"
-                    >
-                      <WallCard
-                        id={board.id}
-                        name={board.display_name}
-                        head={head}
-                        strip={strip}
-                        fresh={fresh.has(board.id)}
-                        width={fit.width}
-                      />
-                    </button>
+                    <div key={board.id} className="group/card relative">
+                      <button
+                        type="button"
+                        onClick={() => openBoard(board.id)}
+                        aria-label={`Ver el tablero de ${board.display_name}`}
+                        className="group block w-full rounded-[3px] text-left outline-none transition-transform duration-300 hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-[#E2765C]"
+                      >
+                        <WallCard
+                          id={board.id}
+                          name={board.display_name}
+                          head={head}
+                          strip={strip}
+                          fresh={fresh.has(board.id)}
+                          width={fit.width}
+                        />
+                      </button>
+                      {me && board.user_id === me && (
+                        <Link
+                          href={`/board/${board.id}?from=wall`}
+                          className="absolute right-3 top-3 z-10 inline-flex h-9 items-center gap-1 rounded-full bg-[#E2765C] px-3.5 text-[14px] font-semibold text-[#FFFFFF] shadow-[0_4px_12px_rgba(0,0,0,.25)] transition-opacity hover:bg-[#D2654B] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
+                        >
+                          ✎ Editar
+                        </Link>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}
@@ -310,6 +325,7 @@ export function WallScreen() {
       {openBoardRow && (
         <BoardDetail
           board={openBoardRow}
+          canEdit={!!me && openBoardRow.user_id === me}
           versions={openVersions}
           onClose={closeDetail}
           onPrev={step(-1)}

@@ -14,6 +14,8 @@ const DEFAULT_RATIO = 4 / 3; // FLUX output (landscape_4_3) until the real size 
 
 type Props = {
   board: BoardRow;
+  /** This browser created the board → "Editar" instead of "Ver tablero". */
+  canEdit?: boolean;
   versions: VersionRow[]; // every version of this board, any order
   onClose: () => void;
   onPrev?: () => void;
@@ -21,7 +23,7 @@ type Props = {
 };
 
 /** Full-screen detail of one board over the cork: ideas large, affirmations, version history, QR to open it. */
-export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props) {
+export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev, onNext }: Props) {
   const history = useMemo(() => [...versions].sort((a, b) => a.n - b.n), [versions]);
   const head = history.find((v) => v.id === board.head_version_id) ?? history[history.length - 1];
   const [viewId, setViewId] = useState<string | null>(null); // null = follow head (live)
@@ -133,9 +135,9 @@ export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props)
                 </button>
               )}
             </p>
-            <BoardLinks id={board.id} className="mt-3 flex sm:hidden" />
+            <BoardLinks id={board.id} canEdit={canEdit} className="mt-3 flex sm:hidden" />
           </div>
-          <BoardLinks id={board.id} className="hidden shrink-0 self-center sm:flex" />
+          <BoardLinks id={board.id} canEdit={canEdit} className="hidden shrink-0 self-center sm:flex" />
           {url && (
             <a href={url} target="_blank" rel="noreferrer" className="hidden shrink-0 items-center gap-3 text-right xl:flex">
               <span className="text-[13px] leading-4 text-[#6B5747]">
@@ -262,12 +264,12 @@ function NavButton({ side, onClick, label }: { side: "left" | "right"; onClick: 
 }
 
 /** Open the board itself or its print studio; both link back to the wall (?from=wall). */
-function BoardLinks({ id, className }: { id: string; className: string }) {
+function BoardLinks({ id, canEdit, className }: { id: string; canEdit: boolean; className: string }) {
   const pill = "inline-flex h-10 items-center justify-center rounded-full px-4 text-[14px] font-semibold";
   return (
     <div className={`gap-2 ${className}`}>
       <Link href={`/board/${id}?from=wall`} className={`${pill} bg-[#F4EFEA] text-[#2A1E16] hover:bg-[#EADFD6]`}>
-        Ver tablero
+        {canEdit ? "✎ Editar" : "Ver tablero"}
       </Link>
       <Link href={`/board/${id}/imprimir?from=wall`} className={`${pill} bg-[#E2765C] text-[#FFFFFF] hover:bg-[#D2654B]`}>
         🖨 Imprimir
