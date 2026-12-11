@@ -2,6 +2,7 @@
 // Landing preview of the room's boards (Galería): latest heads as Pinterest-style
 // cards, updated live via Realtime. Self-contained so the wall can evolve freely.
 import Link from "next/link";
+import { sized } from "@/lib/img";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Idea, Layout } from "@/lib/board";
@@ -128,7 +129,7 @@ export function LiveBoards() {
                   {src && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={src}
+                      src={sized(src, 480)}
                       alt=""
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />

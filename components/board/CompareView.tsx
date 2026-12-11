@@ -1,6 +1,7 @@
 "use client";
 
 import type { BoardVersion } from "@/lib/functions";
+import { sized } from "@/lib/img";
 import type { Idea } from "@/lib/board";
 import { ideasOf } from "./use-board";
 
@@ -31,7 +32,7 @@ function Side({ v, changed }: { v: BoardVersion; changed: Set<string> }) {
           >
             {idea.image?.url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={idea.image.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={sized(idea.image.url, 480)} alt="" className="absolute inset-0 h-full w-full object-cover" />
             )}
             <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-b from-transparent to-black/55 px-2 pb-1 pt-4 text-[10px] font-medium text-white">
               {idea.area}

@@ -11,7 +11,7 @@ import {
   type BoardRow,
   type VersionRow,
 } from "./data";
-import { WallCard } from "./wall-card";
+import { WallCard, polaroidMetrics } from "./wall-card";
 import { QrPanel } from "./qr-panel";
 import { Ticker, type TickerItem } from "./ticker";
 
@@ -19,11 +19,29 @@ const MAX_CARDS = 12;
 const FRESH_MS = 5000;
 const TICKER_MAX = 12;
 
-function gridShape(n: number) {
-  if (n <= 4) return { cols: 2, rows: 2 };
-  if (n <= 6) return { cols: 3, rows: 2 };
-  if (n <= 9) return { cols: 3, rows: 3 };
-  return { cols: 4, rows: 3 };
+const GAP_X = 30;
+const GAP_Y = 34;
+const MAX_CARD_W = 400;
+
+/** Largest polaroid width (and column count) that fits n cards in a w×h box. */
+function fitGrid(n: number, w: number, h: number) {
+  let best = { cols: 1, width: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const byWidth = (w - (cols - 1) * GAP_X) / cols;
+    const rowH = (h - (rows - 1) * GAP_Y) / rows;
+    // polaroidMetrics(width).height grows monotonically with width; binary-search the fit.
+    let lo = 0;
+    let hi = Math.min(byWidth, MAX_CARD_W);
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (polaroidMetrics(mid).height <= rowH) lo = mid;
+      else hi = mid;
+    }
+    const width = Math.floor(lo);
+    if (width > best.width) best = { cols, width };
+  }
+  return best;
 }
 
 /** Live projector wall: every board's head, evolving in real time (spec §8 /wall). */
@@ -156,7 +174,21 @@ export function WallScreen() {
       }));
   }, [boards, versions, activity]);
 
-  const { cols, rows } = gridShape(cards.length);
+  // Fit the polaroids to the space actually available (projectors vary wildly).
+  const areaRef = useRef<HTMLDivElement>(null);
+  const hasCards = cards.length > 0;
+  const [area, setArea] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setArea({ w: Math.floor(width), h: Math.floor(height) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasCards]);
+  const fit = area && cards.length > 0 ? fitGrid(cards.length, area.w, area.h) : null;
 
   // Ideas on the wall = ideas in every board's current head (falls back to 0 until loaded).
   const ideaCount = useMemo(() => {
@@ -211,23 +243,30 @@ export function WallScreen() {
               </p>
             </div>
           ) : (
-            <div
-              className="grid min-h-0 flex-1 gap-x-8 gap-y-9 px-2 pb-6 pt-3"
-              style={{
-                gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-              }}
-            >
-              {cards.map(({ board, head, strip }) => (
-                <WallCard
-                  key={board.id}
-                  id={board.id}
-                  name={board.display_name}
-                  head={head}
-                  strip={strip}
-                  fresh={fresh.has(board.id)}
-                />
-              ))}
+            // Inner padding leaves room for pushpins, tilt and the fresh-card scale-up.
+            <div ref={areaRef} className="relative min-h-0 flex-1 px-3 pb-5 pt-5">
+              {fit && fit.width > 0 && (
+                <div
+                  className="grid h-full content-center justify-center"
+                  style={{
+                    gridTemplateColumns: `repeat(${fit.cols}, ${fit.width}px)`,
+                    columnGap: GAP_X,
+                    rowGap: GAP_Y,
+                  }}
+                >
+                  {cards.map(({ board, head, strip }) => (
+                    <WallCard
+                      key={board.id}
+                      id={board.id}
+                      name={board.display_name}
+                      head={head}
+                      strip={strip}
+                      fresh={fresh.has(board.id)}
+                      width={fit.width}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>

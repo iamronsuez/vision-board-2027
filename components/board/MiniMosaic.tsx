@@ -1,4 +1,5 @@
 import type { Idea } from "@/lib/board";
+import { sized } from "@/lib/img";
 
 const FALLBACK = ["bg-accent-soft", "bg-chip", "bg-line", "bg-accent-soft"];
 
@@ -27,7 +28,7 @@ export function MiniMosaic({
         >
           {idea.image?.url && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={idea.image.url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={sized(idea.image.url, 240)} alt="" className="absolute inset-0 h-full w-full object-cover" />
           )}
         </div>
       ))}

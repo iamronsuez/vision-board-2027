@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { sized } from "@/lib/img";
 import { createPortal } from "react-dom";
 import { MODIFIERS, type Idea } from "@/lib/board";
 
@@ -150,7 +151,7 @@ export function IdeaCard({
       {idea.image?.url && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={idea.image.url}
+          src={sized(idea.image.url, 720)}
           alt={idea.title}
           draggable={false}
           className={`absolute inset-0 h-full w-full object-cover transition-[filter] ${generating && !idea.locked ? "blur-md saturate-[.6]" : ""}`}
@@ -158,13 +159,13 @@ export function IdeaCard({
       )}
       {!idea.image?.url && photo && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.url!} alt={idea.title} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={sized(photo.url, 720)} alt={idea.title} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       )}
 
       {photo && idea.image?.url && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={photo.url!}
+          src={sized(photo.url, 160)}
           alt={`Foto: ${photo.query}`}
           title={photo.credit ? `Foto: ${photo.credit}${photo.license ? ` · ${photo.license}` : ""}` : undefined}
           draggable={false}
