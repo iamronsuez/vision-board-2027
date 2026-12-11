@@ -48,6 +48,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
   const [pages, setPages] = useState<string[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fromWall, setFromWall] = useState(false);
 
   useEffect(() => {
     try {
@@ -57,6 +58,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
       /* private mode */
     }
     loadFonts().then(setFonts);
+    setFromWall(new URLSearchParams(location.search).get("from") === "wall");
   }, []);
   const set = (p: Partial<Prefs>) =>
     setPrefs((prev) => {
@@ -193,9 +195,16 @@ export function PrintStudio({ boardId }: { boardId: string }) {
         <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-3 md:px-6">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <Link href={`/board/${board.id}`} className="text-sm font-medium text-ink-muted hover:text-ink">
-                ← Volver al tablero
-              </Link>
+              <div className="flex gap-4 text-sm font-medium text-ink-muted">
+                {fromWall && (
+                  <Link href={`/wall?board=${board.id}`} className="hover:text-ink">
+                    ← Volver al muro
+                  </Link>
+                )}
+                <Link href={`/board/${board.id}${fromWall ? "?from=wall" : ""}`} className="hover:text-ink">
+                  {fromWall ? "Ver tablero" : "← Volver al tablero"}
+                </Link>
+              </div>
               <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
                 Imprimir · {board.display_name}
               </h1>

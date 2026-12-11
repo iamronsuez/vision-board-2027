@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AREAS, MODIFIERS, type IterateOp } from "@/lib/board";
 import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/functions";
 import { ideasOf, useBoard } from "./use-board";
@@ -35,6 +35,8 @@ export function BoardView({ boardId }: { boardId: string }) {
   const [novaReply, setNovaReply] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [fromWall, setFromWall] = useState(false);
+  useEffect(() => setFromWall(new URLSearchParams(location.search).get("from") === "wall"), []);
   const [selStyles, setSelStyles] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -189,6 +191,11 @@ export function BoardView({ boardId }: { boardId: string }) {
       <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-3 md:px-6 max-[859px]:pb-[200px]">
         {/* Title */}
         <div className="mb-3.5">
+          {fromWall && (
+            <Link href={`/wall?board=${board.id}`} className="text-sm font-medium text-ink-muted hover:text-ink">
+              ← Volver al muro
+            </Link>
+          )}
           {!isOwner && <p className="text-sm font-medium text-ink-muted">Tablero de {board.display_name}</p>}
           <div className="flex items-start justify-between gap-3">
             <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
@@ -196,7 +203,7 @@ export function BoardView({ boardId }: { boardId: string }) {
             </h1>
             {ideas.length > 0 && (
               <Link
-                href={`/board/${board.id}/imprimir`}
+                href={`/board/${board.id}/imprimir${fromWall ? "?from=wall" : ""}`}
                 className="shrink-0 rounded-pill bg-chip px-3.5 py-2 text-sm font-semibold hover:bg-accent-soft hover:text-accent"
               >
                 🖨 Imprimir

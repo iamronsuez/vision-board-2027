@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { ideasOf, type BoardRow, type VersionRow } from "./data";
 import { VersionThumb } from "./mini-mosaic";
@@ -132,9 +133,11 @@ export function BoardDetail({ board, versions, onClose, onPrev, onNext }: Props)
                 </button>
               )}
             </p>
+            <BoardLinks id={board.id} className="mt-3 flex sm:hidden" />
           </div>
+          <BoardLinks id={board.id} className="hidden shrink-0 self-center sm:flex" />
           {url && (
-            <a href={url} target="_blank" rel="noreferrer" className="hidden shrink-0 items-center gap-3 text-right md:flex">
+            <a href={url} target="_blank" rel="noreferrer" className="hidden shrink-0 items-center gap-3 text-right xl:flex">
               <span className="text-[13px] leading-4 text-[#6B5747]">
                 Escanea para
                 <br />
@@ -255,5 +258,20 @@ function NavButton({ side, onClick, label }: { side: "left" | "right"; onClick: 
     >
       {side === "left" ? "‹" : "›"}
     </button>
+  );
+}
+
+/** Open the board itself or its print studio; both link back to the wall (?from=wall). */
+function BoardLinks({ id, className }: { id: string; className: string }) {
+  const pill = "inline-flex h-10 items-center justify-center rounded-full px-4 text-[14px] font-semibold";
+  return (
+    <div className={`gap-2 ${className}`}>
+      <Link href={`/board/${id}?from=wall`} className={`${pill} bg-[#F4EFEA] text-[#2A1E16] hover:bg-[#EADFD6]`}>
+        Ver tablero
+      </Link>
+      <Link href={`/board/${id}/imprimir?from=wall`} className={`${pill} bg-[#E2765C] text-[#FFFFFF] hover:bg-[#D2654B]`}>
+        🖨 Imprimir
+      </Link>
+    </div>
   );
 }
