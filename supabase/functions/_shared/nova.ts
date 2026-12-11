@@ -5,6 +5,7 @@ import { z } from "npm:zod@4";
 import { Output, streamText } from "npm:ai@7.1.4";
 import { createAnthropic } from "npm:@ai-sdk/anthropic@4.0.119";
 import type { Idea } from "./types.ts";
+import type { Timing } from "./timing.ts";
 
 const MODEL = "claude-opus-5-5";
 const TIMEOUT_MS = 12_000;
@@ -15,7 +16,7 @@ const IdeaSeedSchema = z.object({
   area: z.string().describe("Una de: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas"),
   title: z.string().describe("La meta, corta (máx. 60 caracteres)"),
   affirmation: z.string().describe("Afirmación en presente y primera persona (máx. 90 caracteres)"),
-  prompt: z.string().describe("Prompt de imagen en inglés, visual, sin texto ni personas reales"),
+  prompt: z.string().describe("Prompt de imagen en inglés, visual, sin texto ni personas reales, máx. 25 palabras"),
   query: z.string().describe("Búsqueda de foto en inglés, 2 a 4 palabras"),
 });
 export type IdeaSeedOut = z.infer<typeof IdeaSeedSchema>;
@@ -33,7 +34,7 @@ export const NovaPlanSchema = z.object({
   changes: z.array(
     z.object({
       idea_id: z.string(),
-      prompt: z.string().nullable().describe("Nuevo prompt de imagen en inglés, o null si no cambia"),
+      prompt: z.string().nullable().describe("Nuevo prompt (inglés, máx. 25 palabras) SOLO si cambia lo que se ve; para cambios de luz, color, ambiente o técnica usa style_add y deja null"),
       style_add: z.array(z.string()).describe("Estilos a añadir. Preferir: más cálido, acuarela, cinematográfico, minimalista, vibrante, nocturno"),
       style_remove: z.array(z.string()).describe("Estilos actuales de la idea que ya no calzan con el pedido (p. ej. quitar 'nocturno' si pide amanecer)"),
       regenerate: z.boolean().describe("Regenerar la imagen aunque el prompt no cambie"),
@@ -103,13 +104,21 @@ function aiAnthropic() {
  * each new piece of `reply` is passed to `onReply`. Returns the validated object, or null on
  * refusal / timeout / invalid output (same plan B as `ask`).
  */
+export type StreamOpts = {
+  onReply: OnReply;
+  /** Every partial object as it grows (e.g. to forward finished ideas before the rest is written). */
+  onPartial?: (partial: Record<string, unknown>) => void;
+  timing?: Timing;
+};
+
 async function askStream<T extends z.ZodObject<{ reply: z.ZodString }>>(
   schema: T,
   messages: ChatTurn[],
-  onReply: OnReply,
+  { onReply, onPartial, timing }: StreamOpts,
   maxTokens = 2000,
 ): Promise<z.infer<T> | null> {
   try {
+    timing?.mark("llm_start");
     const result = streamText({
       model: aiAnthropic()(MODEL),
       system: SYSTEM_PROMPT,
@@ -126,6 +135,9 @@ async function askStream<T extends z.ZodObject<{ reply: z.ZodString }>>(
     });
     let sent = "";
     for await (const partial of result.partialOutputStream) {
+      timing?.mark("llm_first_chunk");
+      if (partial && Object.keys(partial).length > 1) timing?.mark("llm_reply_done");
+      if (partial && onPartial) onPartial(partial as Record<string, unknown>);
       const reply = (partial as { reply?: unknown } | undefined)?.reply;
       if (typeof reply === "string" && reply.length > sent.length && reply.startsWith(sent)) {
         onReply(reply.slice(sent.length));
@@ -134,6 +146,9 @@ async function askStream<T extends z.ZodObject<{ reply: z.ZodString }>>(
     }
     if ((await result.finishReason) === "content-filter") return null;
     const out = (await result.output) as z.infer<T>;
+    timing?.mark("llm_done");
+    const usage = await result.usage;
+    if (usage?.outputTokens) timing?.set("llm_out_tokens", usage.outputTokens);
     if (out.reply.length > sent.length && out.reply.startsWith(sent)) onReply(out.reply.slice(sent.length));
     return out;
   } catch (err) {
@@ -143,8 +158,8 @@ async function askStream<T extends z.ZodObject<{ reply: z.ZodString }>>(
 }
 
 /** Coach interview turn. With `onReply`, Nova's reply streams through the AI SDK. */
-export function coachTurn(messages: ChatTurn[], onReply?: OnReply): Promise<CoachReplyOut | null> {
-  return onReply ? askStream(CoachReplySchema, messages, onReply, 3000) : ask(CoachReplySchema, messages, 3000);
+export function coachTurn(messages: ChatTurn[], stream?: StreamOpts): Promise<CoachReplyOut | null> {
+  return stream ? askStream(CoachReplySchema, messages, stream, 3000) : ask(CoachReplySchema, messages, 3000);
 }
 
 /** Plan for `op: "nova"`: Claude sees every idea, the current selection and the message. */
@@ -152,7 +167,7 @@ export function novaPlan(
   ideas: Idea[],
   selectedIds: string[],
   message: string,
-  onReply?: OnReply,
+  stream?: StreamOpts,
 ): Promise<NovaPlan | null> {
   const board = ideas.map((i) => ({
     idea_id: i.idea_id,
@@ -172,10 +187,11 @@ export function novaPlan(
       : "No hay ideas seleccionadas: decide qué ideas toca el mensaje (todas si pide un cambio global).",
     "Nunca incluyas en changes ni en remove_idea_ids ideas con locked=true.",
     "El tablero tiene entre 1 y 8 ideas en total. Para añadir ideas usa add_ideas; para quitarlas usa remove_idea_ids.",
+    "Sé económico: incluye en changes solo las ideas que cambian, y si el pedido es de estilo (más cálido, de noche, acuarela…) usa style_add con prompt null.",
     `Mensaje de la persona: ${message}`,
   ].join("\n");
   const messages: ChatTurn[] = [{ role: "user", content }];
-  return onReply ? askStream(NovaPlanSchema, messages, onReply) : ask(NovaPlanSchema, messages);
+  return stream ? askStream(NovaPlanSchema, messages, stream, 2000) : ask(NovaPlanSchema, messages);
 }
 
 /** Completes a new idea for `add_idea` (Nova proposes title/affirmation/prompt/query). */

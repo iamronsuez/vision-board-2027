@@ -88,3 +88,7 @@
 body{ background:var(--bg); color:var(--ink); font-size:16px; line-height:24px; }
 @keyframes vb-shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 .vb-shimmer{background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.35) 50%,transparent 100%);background-size:200% 100%;animation:vb-shimmer 1.4s linear infinite}
+
+@keyframes vb-arrive { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+.vb-arrive { animation: vb-arrive .35s ease-out both }
+@media (prefers-reduced-motion: reduce) { .vb-arrive { animation: none } }

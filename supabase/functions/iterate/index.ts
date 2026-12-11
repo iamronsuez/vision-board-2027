@@ -1,5 +1,6 @@
 // Edge Function `iterate` — every board operation creates (at most) one new version (spec §6).
 import { json, preflight } from "../_shared/cors.ts";
+import { Timing } from "../_shared/timing.ts";
 import { adminClient, getUser, type Admin } from "../_shared/supabase.ts";
 import { generateAndStore } from "../_shared/fal.ts";
 import { findPhoto } from "../_shared/photos.ts";
@@ -105,11 +106,23 @@ function parseSeeds(v: unknown): IdeaSeed[] {
     .filter((s): s is IdeaSeed => s !== null);
 }
 
-/** Work collector: runs media jobs in parallel and records failures without breaking the board. */
+/**
+ * Work collector: runs media jobs in parallel and records failures without breaking the board.
+ * Images gate the version; photos can be `deferred` (they land in a follow-up update) so a slow
+ * photo search never holds the board hostage. `onProgress` fires as each image lands.
+ */
 class Work {
   jobs: Promise<void>[] = [];
+  deferred: Promise<void>[] = [];
+  deferredIdeas = new Set<string>();
   errors: string[] = [];
-  constructor(private admin: Admin, private boardId: string, private n: number) {}
+  onProgress?: () => void;
+  constructor(
+    private admin: Admin,
+    private boardId: string,
+    private n: number,
+    private deferPhotos = false,
+  ) {}
 
   image(idea: Idea) {
     const prev = idea.image.url;
@@ -123,6 +136,7 @@ class Work {
       }).then(
         (url) => {
           idea.image.url = url;
+          this.onProgress?.();
         },
         (err) => {
           idea.image.url = prev; // keep the parent's image (plan B)
@@ -133,30 +147,46 @@ class Work {
   }
 
   photo(idea: Idea, page: number) {
-    this.jobs.push(
-      findPhoto(this.admin, {
-        query: idea.photo.query,
-        page,
-        boardId: this.boardId,
-        ideaId: idea.idea_id,
-        n: this.n,
-        image: idea.image,
-      }).then(
-        (photo) => {
-          idea.photo = photo;
-        },
-        (err) => {
-          // keep the previous photo (or none) — only the page counter stays as it was
-          this.errors.push(`foto ${idea.area}: ${err instanceof Error ? err.message : err}`);
-        },
-      ),
+    const job = findPhoto(this.admin, {
+      query: idea.photo.query,
+      page,
+      boardId: this.boardId,
+      ideaId: idea.idea_id,
+      n: this.n,
+      image: idea.image,
+    }).then(
+      (photo) => {
+        idea.photo = photo;
+      },
+      (err) => {
+        // keep the previous photo (or none) — only the page counter stays as it was
+        const msg = `foto ${idea.area}: ${err instanceof Error ? err.message : err}`;
+        if (this.deferPhotos) console.warn(msg);
+        else this.errors.push(msg);
+      },
     );
+    if (this.deferPhotos) {
+      this.deferred.push(job);
+      this.deferredIdeas.add(idea.idea_id);
+    } else {
+      this.jobs.push(job);
+    }
   }
 
-  async run() {
-    await Promise.allSettled(this.jobs);
+  async run(timing?: Timing) {
+    const t0 = performance.now();
+    const times: number[] = [];
+    await Promise.allSettled(this.jobs.map((j) => j.then(() => times.push(performance.now() - t0))));
+    if (timing) {
+      timing.set("jobs", this.jobs.length);
+      timing.set("deferred_photos", this.deferred.length);
+      if (times.length) timing.set("job_slowest", Math.max(...times));
+      if (times.length) timing.set("job_fastest", Math.min(...times));
+    }
   }
 }
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 Deno.serve((req) => {
   const early = preflight(req);
@@ -167,6 +197,7 @@ Deno.serve((req) => {
 });
 
 async function handle(req: Request, onReply?: OnReply): Promise<Response> {
+  const timing = new Timing("iterate");
   try {
     const user = await getUser(req);
     if (!user) throw new HttpError(401, "Sesión inválida");
@@ -314,7 +345,8 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         const userTurns = transcript.filter((t: { role?: string }) => t?.role === "user").length;
         if (userTurns >= MAX_NOVA_TURNS)
           throw new HttpError(429, "Nova ya conversó harto en este tablero; sigue con los botones");
-        plan = await novaPlan(layout.ideas, ideaIds, message, onReply);
+        timing.mark("pre_llm");
+        plan = await novaPlan(layout.ideas, ideaIds, message, onReply ? { onReply, timing } : undefined);
         novaReply = plan?.reply ?? "Uy, no pude con eso ahora. Prueba con los estilos o los botones de cada idea.";
         await admin
           .from("boards")
@@ -366,11 +398,22 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
     }
     if (!version) throw new HttpError(409, "Otra iteración se cruzó; intenta de nuevo");
     await admin.from("boards").update({ head_version_id: version.id }).eq("id", board.id);
+    timing.mark("version_pending");
 
     let done: VersionRow;
+    let late: Work | null = null; // photos still searching when the version finishes
     try {
       // ---- 5. run only what the op touches, in parallel; never touch locked ideas
-      const work = new Work(admin, board.id, version.n);
+      // Photos are secondary: only `swap_photo` waits for them.
+      const work = new Work(admin, board.id, version.n, op !== "swap_photo");
+      // Publish each image as it lands (Realtime → board + wall) instead of all at the end.
+      let progress: Promise<unknown> = Promise.resolve();
+      const pendingId = version.id;
+      work.onProgress = () => {
+        progress = progress.then(() =>
+          admin.from("board_versions").update({ layout }).eq("id", pendingId).eq("status", "pending"),
+        );
+      };
       const touched = new Set<Idea>();
 
       switch (op) {
@@ -479,7 +522,10 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         }
       }
 
-      await work.run();
+      await work.run(timing);
+      await progress;
+      if (work.deferred.length) late = work;
+      timing.mark("work_done");
 
       // ---- 6. mark changed, finish the version
       for (const idea of touched) idea.changed = true;
@@ -502,7 +548,31 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       throw err;
     }
 
+    // ---- 6b. photos that were still searching: patch them into the finished version later
+    if (late) {
+      const doneId = done.id;
+      const patch = (async () => {
+        await Promise.allSettled(late!.deferred);
+        const { data: row } = await admin.from("board_versions").select("layout").eq("id", doneId).single();
+        const cur = row?.layout as Layout | undefined;
+        if (!cur?.ideas) return;
+        const found = new Map(layout.ideas.map((i) => [i.idea_id, i.photo]));
+        let changed = false;
+        for (const idea of cur.ideas) {
+          const photo = found.get(idea.idea_id);
+          if (late!.deferredIdeas.has(idea.idea_id) && photo?.url && photo.url !== idea.photo?.url) {
+            idea.photo = photo;
+            changed = true;
+          }
+        }
+        if (changed) await admin.from("board_versions").update({ layout: cur }).eq("id", doneId);
+      })().catch((e) => console.error("photo patch failed", e));
+      if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(patch);
+    }
+
     // ---- 7. respond
+    timing.set("op", op);
+    timing.log();
     return json(novaReply !== null ? { version: done, reply: novaReply } : { version: done });
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);

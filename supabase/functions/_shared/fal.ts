@@ -14,13 +14,21 @@ async function generate(prompt: string, signal: AbortSignal): Promise<{ bytes: U
   const res = await fetch(FAL_URL, {
     method: "POST",
     headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, image_size: "landscape_4_3", num_images: 1 }),
+    // sync_mode: the image comes back inline (data URI) — saves a second download round trip.
+    body: JSON.stringify({ prompt, image_size: "landscape_4_3", num_images: 1, sync_mode: true }),
     signal,
   });
   if (!res.ok) throw new Error(`fal ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = (await res.json()) as FalResponse;
   const url = data.images?.[0]?.url;
   if (!url) throw new Error("fal returned no image");
+  if (url.startsWith("data:")) {
+    const [head, b64] = url.split(",", 2);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { bytes, type: head.slice(5).split(";")[0] || "image/jpeg" };
+  }
   const img = await fetch(url, { signal });
   if (!img.ok) throw new Error(`fal image download ${img.status}`);
   return {

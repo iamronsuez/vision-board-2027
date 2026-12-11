@@ -4,10 +4,11 @@
 // With `Accept: text/event-stream` the same output arrives as SSE: reply deltas, then `done`
 // (see _shared/stream.ts). Nova's text is streamed with the Vercel AI SDK.
 import { json, preflight } from "../_shared/cors.ts";
-import { sseResponse, wantsStream } from "../_shared/stream.ts";
+import { sseResponse, wantsStream, type Emit } from "../_shared/stream.ts";
 import { getUser } from "../_shared/supabase.ts";
 import { coachTurn, type ChatTurn, type OnReply } from "../_shared/nova.ts";
 import { AREA_EN, AREAS } from "../_shared/types.ts";
+import { Timing } from "../_shared/timing.ts";
 
 const MAX_MESSAGE = 300;
 const MAX_USER_TURNS = 12;
@@ -31,13 +32,24 @@ function fallbackIdeas(areas: string[]) {
 Deno.serve((req) => {
   const early = preflight(req);
   if (early) return early;
-  return wantsStream(req) ? sseResponse((onReply) => handle(req, onReply)) : handle(req);
+  return wantsStream(req) ? sseResponse((onReply, emit) => handle(req, onReply, emit)) : handle(req);
 });
 
-async function handle(req: Request, onReply?: OnReply): Promise<Response> {
+type Seed = { area: string; title: string; affirmation: string; prompt: string; query: string };
+const clean = (i: Seed): Seed => ({
+  area: i.area.slice(0, 40),
+  title: i.title.slice(0, 80),
+  affirmation: i.affirmation.slice(0, 140),
+  prompt: i.prompt.slice(0, 400),
+  query: i.query.slice(0, 60),
+});
+
+async function handle(req: Request, onReply?: OnReply, emit?: Emit): Promise<Response> {
   try {
+    const timing = new Timing("coach");
     const user = await getUser(req);
     if (!user) return json({ error: "Sesión inválida" }, 401);
+    timing.mark("auth");
 
     const body = (await req.json().catch(() => ({}))) as Body;
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -83,7 +95,25 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
     const history = transcript.length && transcript[0].role === "assistant"
       ? [{ role: "user" as const, content: "Hola Nova" }, ...transcript]
       : transcript;
-    const out = await coachTurn([...history, { role: "user", content: userContent }], onReply);
+    // While Claude writes, forward each idea as soon as the next one starts (= it is complete).
+    let sentIdeas = 0;
+    const onPartial = (partial: Record<string, unknown>) => {
+      const list = Array.isArray(partial.ideas) ? (partial.ideas as Partial<Seed>[]) : [];
+      const complete = list.slice(0, -1).filter(
+        (i): i is Seed => !!i && ["area", "title", "affirmation", "prompt", "query"].every((k) => typeof (i as Record<string, unknown>)[k] === "string"),
+      );
+      if (complete.length > sentIdeas) {
+        sentIdeas = complete.length;
+        if (sentIdeas === 1) timing.mark("first_idea");
+        emit?.({ type: "ideas", ideas: complete.slice(0, 8).map(clean) });
+      }
+    };
+    const out = await coachTurn(
+      [...history, { role: "user", content: userContent }],
+      onReply ? { onReply, onPartial, timing } : undefined,
+    );
+    timing.set("ideas", out?.ideas?.length ?? 0);
+    timing.log();
 
     if (!out) {
       // Plan B (spec §7 Guardas): generic reply + template ideas; the UI shows the manual form.
@@ -95,13 +125,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       });
     }
 
-    const ideas = out.ideas.slice(0, 8).map((i) => ({
-      area: i.area.slice(0, 40),
-      title: i.title.slice(0, 80),
-      affirmation: i.affirmation.slice(0, 140),
-      prompt: i.prompt.slice(0, 400),
-      query: i.query.slice(0, 60),
-    }));
+    const ideas = out.ideas.slice(0, 8).map(clean);
     return json({ reply: out.reply, ready: mustBeReady ? ideas.length > 0 : out.ready, ideas });
   } catch (err) {
     console.error("coach failed", err);

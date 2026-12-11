@@ -83,7 +83,12 @@ type ReplyDelta = (delta: string) => void;
  * JSON call returns; `error` rejects with a FunctionError carrying the HTTP status.
  * Nova's text is generated with the Vercel AI SDK on the server (see _shared/nova.ts).
  */
-async function streamFunction<T>(name: string, body: unknown, onReply: ReplyDelta): Promise<T> {
+async function streamFunction<T>(
+  name: string,
+  body: unknown,
+  onReply: ReplyDelta,
+  onEvent?: (event: Record<string, unknown>) => void,
+): Promise<T> {
   await ensureSession();
   const supabase = createClient();
   const { data } = await supabase.auth.getSession();
@@ -123,6 +128,7 @@ async function streamFunction<T>(name: string, body: unknown, onReply: ReplyDelt
       if (!chunk.startsWith("data: ")) continue;
       const event = JSON.parse(chunk.slice(6)) as { type: string; delta?: string; status?: number; error?: string };
       if (event.type === "reply" && event.delta) onReply(event.delta);
+      else if (event.type !== "error" && event.type !== "done") onEvent?.(event);
       else if (event.type === "error") throw new FunctionError(event.error ?? "Error inesperado", event.status);
       else if (event.type === "done") {
         const { type: _type, ...rest } = event;
@@ -142,10 +148,13 @@ export function iterateStream(
   return streamFunction("iterate", req, onReply);
 }
 
-/** `coach` with Nova's reply streamed token by token. */
+/** `coach` with Nova's reply streamed token by token; `onIdeas` gets the ideas finished so far. */
 export function coachStream(
   body: { message: string; transcript: { role: "user" | "assistant"; content: string }[]; areas?: string[] },
   onReply: ReplyDelta,
+  onIdeas?: (ideas: CoachReply["ideas"]) => void,
 ): Promise<CoachReply & { fallback?: boolean }> {
-  return streamFunction("coach", body, onReply);
+  return streamFunction("coach", body, onReply, (e) => {
+    if (e.type === "ideas" && Array.isArray(e.ideas)) onIdeas?.(e.ideas as CoachReply["ideas"]);
+  });
 }

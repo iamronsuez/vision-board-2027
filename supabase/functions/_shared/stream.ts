@@ -1,6 +1,7 @@
 // Server-sent events for streaming Nova's reply (coach + iterate op `nova`).
 // Protocol (one JSON object per `data:` line):
 //   {type:"reply", delta}               — next piece of Nova's reply text
+//   {type:"ideas", ideas}               — coach: ideas finished so far (grows while Claude writes)
 //   {type:"done", ...body}              — same body the JSON endpoint returns
 //   {type:"error", status, error}       — same as the JSON endpoint's {error} + HTTP status
 import { corsHeaders } from "./cors.ts";
@@ -18,7 +19,7 @@ export type Emit = (event: Record<string, unknown>) => void;
  * the handler keeps running so the version is still created.
  */
 export function sseResponse(
-  handler: (onReply: (delta: string) => void) => Promise<Response>,
+  handler: (onReply: (delta: string) => void, emit: Emit) => Promise<Response>,
 ): Response {
   const enc = new TextEncoder();
   let closed = false;
@@ -33,7 +34,7 @@ export function sseResponse(
         }
       };
       try {
-        const res = await handler((delta) => emit({ type: "reply", delta }));
+        const res = await handler((delta) => emit({ type: "reply", delta }), emit);
         const body = await res.json().catch(() => ({}));
         emit(res.ok ? { type: "done", ...body } : { type: "error", status: res.status, ...body });
       } catch (err) {

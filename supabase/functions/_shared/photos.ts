@@ -55,7 +55,7 @@ async function openverse(query: string, page: number): Promise<IdeaPhoto> {
   const url =
     `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}` +
     `&page_size=1&page=${page}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(6_000) });
   if (!res.ok) throw new Error(`openverse ${res.status}`);
   const data = await res.json();
   const r = data.results?.[0];

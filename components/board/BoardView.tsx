@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AREAS, MODIFIERS, type IterateOp } from "@/lib/board";
 import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/functions";
 import { ideasOf, useBoard } from "./use-board";
@@ -27,6 +27,8 @@ export function BoardView({ boardId }: { boardId: string }) {
   const [compare, setCompare] = useState<[string, string] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busyIdeas, setBusyIdeas] = useState<Set<string>>(new Set());
+  // Image URL each busy idea had when the op started: once it changes, that image has landed.
+  const startUrls = useRef<Map<string, string | null>>(new Map());
   const [busy, setBusy] = useState(false);
   const [novaInput, setNovaInput] = useState("");
   const [novaReply, setNovaReply] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function BoardView({ boardId }: { boardId: string }) {
     if (SLOW_OPS.includes(op)) {
       const targets = ideaIds.length ? ideaIds : ideas.filter((i) => !i.locked).map((i) => i.idea_id);
       setBusyIdeas(new Set(op === "add_idea" ? [] : targets));
+      startUrls.current = new Map(ideas.map((i) => [i.idea_id, i.image.url]));
     }
     try {
       const req = { board_id: board.id, from_version_id: shown.id, op, idea_ids: ideaIds, args };
@@ -267,7 +270,10 @@ export function BoardView({ boardId }: { boardId: string }) {
                     owner={isOwner}
                     selected={selected.has(idea.idea_id)}
                     selecting={sel.length > 0}
-                    generating={busyIdeas.has(idea.idea_id) || (pendingRemote && !idea.locked)}
+                    generating={
+                    (busyIdeas.has(idea.idea_id) && startUrls.current.get(idea.idea_id) === idea.image.url) ||
+                    (pendingRemote && !idea.locked)
+                  }
                     onToggleSelect={() => toggle(idea.idea_id)}
                     onAction={(a) => onIdeaAction(idea.idea_id, a)}
                     canRemove={ideas.length > 1}

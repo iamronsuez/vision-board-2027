@@ -22,6 +22,7 @@ export function NovaChat() {
   const [transcript, setTranscript] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [ideas, setIdeas] = useState<IdeaSeed[]>([]);
+  const [incoming, setIncoming] = useState<IdeaSeed[]>([]); // ideas Nova has finished writing (while busy)
   const [busy, setBusy] = useState(false); // waiting on Nova
   const [creating, setCreating] = useState(false);
   const [live, setLive] = useState(""); // Nova's reply as it streams in
@@ -81,9 +82,15 @@ export function NovaChat() {
     try {
       // The server gives Claude 12 s to start answering and 30 s in total (AI SDK timeouts).
       const res = await Promise.race([
-        coachStream({ message, transcript: history, areas }, (delta) => {
-          if (!bailed) setLive((t) => t + delta);
-        }),
+        coachStream(
+          { message, transcript: history, areas },
+          (delta) => {
+            if (!bailed) setLive((t) => t + delta);
+          },
+          (partial) => {
+            if (!bailed) setIncoming(partial);
+          },
+        ),
         bail,
         new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 35000)),
       ]);
@@ -110,6 +117,7 @@ export function NovaChat() {
       abortRef.current = null;
       setBusy(false);
       setLive("");
+      setIncoming([]);
     }
   }
 
@@ -194,6 +202,10 @@ export function NovaChat() {
         ))}
 
       {busy && (live ? <Bubble from="assistant">{live}<Caret /></Bubble> : <Typing />)}
+
+      {busy && live && (
+        <IdeasArriving ideas={incoming} total={Math.max(areas.length, incoming.length + 1)} />
+      )}
 
       {busy && !live && slow > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
@@ -356,5 +368,25 @@ export function Chip({
     >
       {children}
     </button>
+  );
+}
+
+/** While Nova writes, finished ideas drop in one by one; the rest show as placeholders. */
+function IdeasArriving({ ideas, total }: { ideas: IdeaSeed[]; total: number }) {
+  return (
+    <div className="mt-1 flex flex-col gap-2" aria-live="polite">
+      <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted">
+        {ideas.length === 0 ? "Nova está escribiendo tus ideas…" : `Nova escribió ${ideas.length} de ${total} ideas…`}
+      </p>
+      {ideas.map((idea, i) => (
+        <div key={i} className="vb-arrive rounded-card bg-surface-soft px-3.5 py-3">
+          <span className="text-xs font-medium text-ink-muted">{idea.area}</span>
+          <p className="text-[15px] font-semibold leading-[21px] text-ink">{idea.affirmation}</p>
+        </div>
+      ))}
+      {Array.from({ length: Math.max(0, total - ideas.length) }).map((_, i) => (
+        <div key={`p${i}`} className="vb-shimmer h-[62px] rounded-card bg-surface-soft" />
+      ))}
+    </div>
   );
 }
