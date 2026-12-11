@@ -37,7 +37,7 @@ export type IdeaPhoto = {
   page: number;
   credit: string | null;
   credit_url: string | null;
-  source: "unsplash" | "pexels" | "wikimedia" | "openverse" | "flux" | null;
+  source: "unsplash" | "pexels" | "wikimedia" | "openverse" | "flux" | "upload" | null;
   license?: string | null;
   /** Link to the photo page (Unsplash links.html / Openverse foreign_landing_url), with utm params. */
   source_url?: string | null;

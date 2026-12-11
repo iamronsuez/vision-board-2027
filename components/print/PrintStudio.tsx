@@ -12,6 +12,7 @@ import { ideaSrc } from "@/components/wall/data";
 import { iterate } from "@/lib/functions";
 import { pickImage, uploadPhoto } from "@/lib/upload";
 import { sized } from "@/lib/img";
+import type { Idea } from "@/lib/board";
 import {
   buildSheets,
   FRAMES,
@@ -25,6 +26,9 @@ import {
 import { drawSheet, loadFonts, loadImages, renderSheet, type Fonts, type Images } from "@/lib/print/render";
 
 const PREFS_KEY = "vb-print";
+
+/** The photo set into an idea's generated image (as on the board card), if any. */
+const insetOf = (i: Idea) => (i.image?.url && i.photo?.url ? i.photo.url : null);
 type Prefs = Omit<PrintOptions, "paper" | "name" | "seed"> & { paperId: string };
 const DEFAULTS: Prefs = {
   paperId: "postal",
@@ -34,6 +38,7 @@ const DEFAULTS: Prefs = {
   frame: "blanco",
   phrases: true,
   header: true,
+  insets: true,
 };
 
 export function PrintStudio({ boardId }: { boardId: string }) {
@@ -71,7 +76,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
       return next;
     });
 
-  const srcs = ideas.map(ideaSrc);
+  const srcs = [...ideas.map(ideaSrc), ...ideas.map(insetOf)];
   const srcKey = srcs.join("|");
   useEffect(() => {
     let off = false;
@@ -96,6 +101,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
             title: i.title,
             affirmation: i.affirmation,
             area: i.area,
+            inset: insetOf(i),
           };
         }),
     [ideas, excluded, images],
@@ -324,6 +330,11 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                   <Toggle on={prefs.phrases} onChange={(v) => set({ phrases: v })}>
                     Frases
                   </Toggle>
+                  {ideas.some(insetOf) && (
+                    <Toggle on={prefs.insets} onChange={(v) => set({ insets: v })}>
+                      Fotos insertadas
+                    </Toggle>
+                  )}
                   {prefs.template === "collage" && (
                     <Toggle on={prefs.header} onChange={(v) => set({ header: v })}>
                       Título «Mi 2027»

@@ -232,7 +232,7 @@ export function IdeaCard({
                 <Tb label="Otra foto" onClick={() => act({ op: "swap_photo" })}>
                   ⇄
                 </Tb>
-                <Tb label="Usar mi foto" onClick={() => act({ op: "upload" })}>
+                <Tb label="Insertar mi foto" onClick={() => act({ op: "upload" })}>
                   📷
                 </Tb>
                 <Tb label="Editar frase" onClick={() => setEditing(true)}>
@@ -419,7 +419,7 @@ function ActionSheet({
               <span className="w-5 text-center">⇄</span> Otra foto
             </button>
             <button type="button" className={row} onClick={() => onAction({ op: "upload" })}>
-              <span className="w-5 text-center">📷</span> Usar mi foto
+              <span className="w-5 text-center">📷</span> Insertar mi foto
             </button>
             <button type="button" className={row} onClick={onEdit}>
               <span className="w-5 text-center">✎</span> Editar frase

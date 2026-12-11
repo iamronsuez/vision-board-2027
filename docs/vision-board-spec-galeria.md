@@ -104,7 +104,7 @@ alter publication supabase_realtime add table public.boards, public.board_versio
 | `set_head` | `{version_id}` | **Volver**: solo mueve `boards.head_version_id`, no crea versión. |
 
 **Pasos comunes:**
-1. Validar JWT y que el tablero sea del usuario (403 si no). Máximo 25 versiones por tablero (429).
+1. Validar JWT y que el tablero sea del usuario (403 si no). Máximo 100 versiones por tablero (429).
 2. Padre = `from_version_id` o el `head` actual. Si el padre no es el `head`, la nueva versión es una **rama**.
 3. Copiar `layout`, `affirmation` y `modifiers` del padre; marcar `changed=false` en todas las piezas.
 4. Insertar la versión con `status='pending'` y apuntar `head_version_id` a ella (el muro ya la ve llegar).

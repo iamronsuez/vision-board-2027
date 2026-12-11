@@ -68,18 +68,25 @@ function drawItem(ctx: CanvasRenderingContext2D, it: Item, images: Images, fonts
       ctx.fillStyle = it.fill;
       ctx.fillRect(it.x, it.y, it.w, it.h);
       const img = it.src ? images.get(it.src) : null;
+      if (img) drawCover(ctx, img, it.x, it.y, it.w, it.h);
+      return;
+    }
+    case "inset": {
+      const img = images.get(it.src);
       if (!img) return;
-      // Cover-crop, centred horizontally and a little above centre (faces, horizons).
-      const r = it.w / it.h;
-      const ir = img.naturalWidth / img.naturalHeight;
-      let sw = img.naturalWidth;
-      let sh = img.naturalHeight;
-      if (ir > r) sw = sh * r;
-      else sh = sw / r;
-      const sx = (img.naturalWidth - sw) / 2;
-      const sy = (img.naturalHeight - sh) * 0.42;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, sx, sy, sw, sh, it.x, it.y, it.w, it.h);
+      ctx.save();
+      ctx.translate(it.x + it.w / 2, it.y + it.h / 2);
+      ctx.rotate((it.angle * Math.PI) / 180);
+      // Shadow blur/offset are in device pixels, not affected by the mm transform.
+      ctx.shadowColor = "rgba(0,0,0,.35)";
+      ctx.shadowBlur = 1.6 * k;
+      ctx.shadowOffsetY = 0.5 * k;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(-it.w / 2, -it.h / 2, it.w, it.h);
+      ctx.shadowColor = "transparent";
+      const b = Math.max(0.8, it.w * 0.055);
+      drawCover(ctx, img, -it.w / 2 + b, -it.h / 2 + b, it.w - 2 * b, it.h - 2 * b);
+      ctx.restore();
       return;
     }
     case "shade": {
@@ -109,6 +116,20 @@ function drawItem(ctx: CanvasRenderingContext2D, it: Item, images: Images, fonts
       ctx.restore();
       return;
   }
+}
+
+/** Cover-crop, centred horizontally and a little above centre (faces, horizons). */
+function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const r = w / h;
+  const ir = img.naturalWidth / img.naturalHeight;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (ir > r) sw = sh * r;
+  else sh = sw / r;
+  const sx = (img.naturalWidth - sw) / 2;
+  const sy = (img.naturalHeight - sh) * 0.42;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
 type TextItem = Extract<Item, { kind: "text" }>;

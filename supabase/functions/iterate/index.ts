@@ -19,7 +19,7 @@ import {
   type VersionOp,
 } from "../_shared/types.ts";
 
-const MAX_VERSIONS = 25;
+const MAX_VERSIONS = 100;
 const MAX_IDEAS = 8;
 const MAX_NOVA_TURNS = 12;
 const MAX_MESSAGE = 300;
@@ -245,7 +245,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       .from("board_versions")
       .select("id", { count: "exact", head: true })
       .eq("board_id", board.id);
-    if ((count ?? 0) >= MAX_VERSIONS) throw new HttpError(429, "Llegaste al máximo de 25 versiones");
+    if ((count ?? 0) >= MAX_VERSIONS) throw new HttpError(429, `Llegaste al máximo de ${MAX_VERSIONS} versiones`);
 
     // ---- 2. parent = from_version_id or current head
     let parent: VersionRow | null = null;
@@ -522,8 +522,21 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
           const u = upload!;
           const idea = u.target ?? newIdea(u.seed!);
           if (!u.target) layout.ideas.push(idea);
-          idea.image.url = u.url;
-          idea.image.uploaded = true;
+          if (u.target?.image.url && !u.target.image.uploaded) {
+            // Keep the generated image; the owner's photo becomes the photo set into it.
+            idea.photo = {
+              url: u.url,
+              query: idea.photo?.query ?? "",
+              page: idea.photo?.page ?? 1,
+              credit: null,
+              credit_url: null,
+              source: "upload",
+              license: null,
+            };
+          } else {
+            idea.image.url = u.url;
+            idea.image.uploaded = true;
+          }
           touched.add(idea);
           break;
         }

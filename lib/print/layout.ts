@@ -30,6 +30,8 @@ export type PrintPhoto = {
   title: string;
   affirmation: string;
   area: string;
+  /** Photo set into the generated image (the board card's corner photo), if any. */
+  inset: string | null;
 };
 
 export type PrintOptions = {
@@ -40,6 +42,7 @@ export type PrintOptions = {
   frame: FrameId;
   phrases: boolean;
   header: boolean; // collage: "Mi 2027 · Nombre" band
+  insets: boolean; // print each idea's photo inside its generated image
   seed: number; // collage arrangement; 0 = board order
   name: string;
 };
@@ -49,6 +52,7 @@ export type Item =
   | ({ kind: "rect"; fill: string } & Box)
   | ({ kind: "photo"; src: string | null; key: string; fill: string } & Box)
   | ({ kind: "shade" } & Box)
+  | ({ kind: "inset"; src: string; angle: number } & Box)
   | ({
       kind: "text";
       text: string;
@@ -75,6 +79,14 @@ export function buildSheets(photos: PrintPhoto[], o: PrintOptions): Sheet[] {
   return o.template === "collage" ? [collage(photos, o, W, H)] : frames(photos, o, W, H);
 }
 
+/** The idea's own photo, framed and tilted in the top-left corner of its image (as on the board). */
+function inset(items: Item[], p: PrintPhoto, o: PrintOptions, box: Box) {
+  if (!o.insets || !p.inset || Math.min(box.w, box.h) < 22) return;
+  const size = clamp(Math.min(box.w, box.h) * 0.34, 9, 46);
+  const off = size * 0.1;
+  items.push({ kind: "inset", src: p.inset, angle: -4, x: box.x + off, y: box.y + off, w: size, h: size });
+}
+
 /* ── Collage: every photo on one sheet, rows/columns that fill it edge to edge ────── */
 
 function collage(photos: PrintPhoto[], o: PrintOptions, W: number, H: number): Sheet {
@@ -94,6 +106,7 @@ function collage(photos: PrintPhoto[], o: PrintOptions, W: number, H: number): S
   cells.forEach((c) => {
     const p = photos[c.i];
     items.push({ kind: "photo", ...c, src: p.src, key: p.key, fill: PLACEHOLDER[c.i % PLACEHOLDER.length] });
+    inset(items, p, o, c);
     if (o.phrases && c.w >= 22 && c.h >= 16 && p.affirmation) {
       const size = clamp(Math.min(c.w, c.h) * 0.09, 2.6, 8);
       const pad = size * 0.7;
@@ -236,15 +249,16 @@ function frames(photos: PrintPhoto[], o: PrintOptions, W: number, H: number): Sh
       const x = (k % cols) * cw;
       const y = Math.floor(k / cols) * ch;
       // Inside each frame: an even border, a deeper lip at the bottom for the phrase.
-      const inset = o.perSheet > 1 ? clamp(Math.min(cw, ch) * 0.025, 1, 3) : 0;
-      const fx = x + inset;
-      const fy = y + inset;
-      const fw = cw - inset * 2;
-      const fh = ch - inset * 2;
+      const pad = o.perSheet > 1 ? clamp(Math.min(cw, ch) * 0.025, 1, 3) : 0;
+      const fx = x + pad;
+      const fy = y + pad;
+      const fw = cw - pad * 2;
+      const fh = ch - pad * 2;
       const m = clamp(Math.min(fw, fh) * 0.06, 2.2, 9);
       const lip = o.phrases ? clamp(fh * 0.2, 9, 46) : m;
       const photo = { x: fx + m, y: fy + m, w: fw - m * 2, h: fh - m - lip };
       items.push({ kind: "photo", ...photo, src: p.src, key: p.key, fill: PLACEHOLDER[(start + k) % PLACEHOLDER.length] });
+      inset(items, p, o, photo);
       if (o.phrases) {
         const tagSize = clamp(lip * 0.12, 1.6, 4);
         items.push({
