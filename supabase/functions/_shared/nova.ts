@@ -284,3 +284,50 @@ export async function describeImage(url: string): Promise<ImageTraits | null> {
     return null;
   }
 }
+
+/** Owner uploads: personal photos (selfies, family, pets) are welcome; only block unsafe content. */
+export const UploadCheckSchema = z.object({
+  appropriate: z
+    .boolean()
+    .describe(
+      "false ONLY for nudity/sexual content, graphic violence or gore, hate symbols, or illegal activity. Selfies, portraits, family, friends, kids, pets, homes, screenshots of a goal, etc. are all true.",
+    ),
+  caption: z.string().describe("One concrete English sentence describing what is visible (who/what, setting, mood); it doubles as an image prompt"),
+  area: z.string().describe("Vision-board area it fits best, exactly one of: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas"),
+  tags: z.array(z.string()).describe("3 to 6 lowercase English search tags"),
+});
+export type UploadCheck = z.infer<typeof UploadCheckSchema>;
+
+export async function checkUpload(url: string): Promise<UploadCheck | null> {
+  try {
+    const res = await anthropic().beta.messages.parse(
+      {
+        model: MODEL,
+        max_tokens: 500,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        // deno-lint-ignore no-explicit-any
+        thinking: { type: "between_tools" } as any,
+        output_config: { effort: "low", format: betaZodOutputFormat(UploadCheckSchema) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              await imageSource(url),
+              {
+                type: "text",
+                text: "Someone uploaded this personal photo to their own 2027 vision board, shown on a shared wall at an event. Describe it and say whether it is appropriate for that wall.",
+              },
+            ],
+          },
+        ],
+      },
+      { timeout: 20_000, maxRetries: 1 },
+    );
+    if (!res.parsed_output) return null;
+    return res.parsed_output as UploadCheck;
+  } catch (err) {
+    console.error("upload: check failed", err instanceof Error ? err.message : err);
+    return null;
+  }
+}

@@ -5,7 +5,7 @@ import { adminClient, getUser, publicStorageUrl, type Admin } from "../_shared/s
 import { generateAndStore } from "../_shared/fal.ts";
 import { findPhoto } from "../_shared/photos.ts";
 import { background, ingest, visionUrl } from "../_shared/library.ts";
-import { completeIdea, describeImage, novaPlan, type OnReply } from "../_shared/nova.ts";
+import { checkUpload, completeIdea, novaPlan, type OnReply } from "../_shared/nova.ts";
 import { sseResponse, wantsStream } from "../_shared/stream.ts";
 import {
   AREA_EN,
@@ -361,9 +361,9 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         if (!target && layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, "Máximo 8 ideas por tablero");
         const url = publicStorageUrl("uploads", path);
         timing.mark("pre_llm");
-        const traits = await describeImage(visionUrl(url));
-        if (!traits) throw new HttpError(422, "No pude ver la foto; prueba con otra (JPG o PNG)");
-        if (!traits.usable) throw new HttpError(422, "Esa foto no sirve para el muro (mucho texto o contenido no apto)");
+        const traits = await checkUpload(visionUrl(url));
+        if (!traits) throw new HttpError(422, "No pude ver la foto; prueba de nuevo o con otra (JPG o PNG)");
+        if (!traits.appropriate) throw new HttpError(422, "Esa foto no se puede mostrar en el muro de la sala");
         let seed: IdeaSeed | null = null;
         if (!target) {
           const area = (AREAS as readonly string[]).includes(String(args.area))
