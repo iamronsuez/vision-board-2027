@@ -11,7 +11,9 @@ import type { Json } from "@/types/database";
  */
 export async function createBoard(input: {
   displayName: string;
-  ideas: IdeaSeed[];
+  ideas?: IdeaSeed[];
+  /** "Usar de base": copy this board's current ideas and images instead of `ideas`. */
+  fromBoardId?: string;
   transcript?: { role: "user" | "assistant"; content: string }[];
 }): Promise<{ boardId: string; done: Promise<unknown> }> {
   const userId = await ensureSession();
@@ -37,7 +39,7 @@ export async function createBoard(input: {
     from_version_id: null,
     op: "create",
     idea_ids: [],
-    args: { ideas: input.ideas },
+    args: input.fromBoardId ? { from_board_id: input.fromBoardId } : { ideas: input.ideas ?? [] },
   }).catch((e) => {
     console.error("iterate create failed", e);
     return null;

@@ -411,10 +411,42 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
     let plan: Awaited<ReturnType<typeof novaPlan>> = null;
     let addSeed: IdeaSeed | null = null;
     let createSeeds: IdeaSeed[] = [];
+    let copyIdeas: Idea[] | null = null;
+    let copySnaps: Layout["snaps"] = [];
+    const regen = new Set<Idea>();
+    const research = new Set<Idea>();
     let upload: { url: string; target: Idea | null; seed: IdeaSeed | null } | null = null;
 
     switch (op) {
       case "create": {
+        const fromId = str(args.from_board_id, 64);
+        if (fromId) {
+          // "Usar de base": start from another board's current version. Generated images are
+          // reused as they are; someone else's own photos (uploads, "contigo") are not copied:
+          // those ideas get a fresh image / photo instead.
+          const { data: src } = await admin.from("boards").select("*").eq("id", fromId).maybeSingle();
+          if (!src?.head_version_id) throw new HttpError(404, "No encontramos el tablero de base");
+          const { data: sv } = await admin.from("board_versions").select("layout, modifiers").eq("id", src.head_version_id).single();
+          const srcLayout = sv?.layout as Layout | undefined;
+          const own = src.user_id === user.id;
+          copyIdeas = (srcLayout?.ideas ?? []).slice(0, MAX_IDEAS).map((i) => {
+            const idea: Idea = { ...structuredClone(i), idea_id: crypto.randomUUID(), locked: false, changed: true };
+            if (!own && (idea.image.uploaded || idea.image.ref)) {
+              idea.image = { url: null, prompt: idea.image.prompt, style: idea.image.style ?? [] };
+              regen.add(idea);
+            }
+            if (!idea.image.url) regen.add(idea);
+            if (!own && idea.photo?.source === "upload")
+              idea.photo = { url: null, query: idea.photo.query, page: 1, credit: null, credit_url: null, source: null, license: null };
+            if (!idea.photo?.url) research.add(idea);
+            return idea;
+          });
+          if (!copyIdeas.length) throw new HttpError(400, "Ese tablero aún no tiene ideas");
+          if (own) copySnaps = structuredClone(srcLayout?.snaps ?? []);
+          modifiers = [...(sv?.modifiers ?? [])];
+          label = `Desde ${src.display_name}`.slice(0, 30);
+          break;
+        }
         createSeeds = parseSeeds(args.ideas);
         if (createSeeds.length < 1 || createSeeds.length > MAX_IDEAS)
           throw new HttpError(400, `Necesitas entre 1 y ${MAX_IDEAS} ideas`);
@@ -605,6 +637,19 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
 
       switch (op) {
         case "create": {
+          if (copyIdeas) {
+            layout.ideas = copyIdeas;
+            if (copySnaps?.length) layout.snaps = copySnaps;
+            for (const i of layout.ideas) if (i.photo?.url) work.usedPhotos.add(i.photo.url);
+            for (const idea of layout.ideas) {
+              if (regen.has(idea)) {
+                touched.add(idea);
+                work.image(idea);
+              }
+              if (research.has(idea)) work.photo(idea, 1);
+            }
+            break;
+          }
           layout.ideas = createSeeds.map(newIdea);
           for (const idea of layout.ideas) {
             touched.add(idea);

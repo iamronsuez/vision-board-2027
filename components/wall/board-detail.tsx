@@ -274,6 +274,13 @@ function BoardLinks({ id, canEdit, mode, className }: { id: string; canEdit: boo
       <Link href={`/board/${id}?from=wall`} className={`${pill} bg-[#F4EFEA] text-[#2A1E16] hover:bg-[#EADFD6]`}>
         {canEdit ? "✎ Editar" : "Ver tablero"}
       </Link>
+      <Link
+        href={`/board/${id}?from=wall&remix=1`}
+        title="Crea tu propio tablero partiendo de este"
+        className={`${pill} bg-[#F4EFEA] text-[#2A1E16] hover:bg-[#EADFD6]`}
+      >
+        ⧉ Usar de base
+      </Link>
       <Link href={`/board/${id}/imprimir?from=wall&diseno=${mode}`} className={`${pill} bg-[#E2765C] text-[#FFFFFF] hover:bg-[#D2654B]`}>
         🖨 Imprimir
       </Link>

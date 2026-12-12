@@ -11,6 +11,7 @@ import { pickImage, uploadPhoto } from "@/lib/upload";
 import { CompareView } from "./CompareView";
 import { SnapsSection } from "./SnapsSection";
 import { YearSection } from "./YearSection";
+import { RemixButton } from "./RemixButton";
 import { Chip } from "@/components/nova/NovaChat";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 
@@ -209,7 +210,14 @@ export function BoardView({ boardId }: { boardId: string }) {
               {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
             </h1>
             {ideas.length > 0 && (
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                <RemixButton
+                  boardId={board.id}
+                  sourceName={board.display_name}
+                  own={isOwner}
+                  autoOpen
+                  className="rounded-pill bg-chip px-3.5 py-2 text-sm font-semibold hover:bg-accent-soft hover:text-accent"
+                />
                 <Link
                   href={`/board/${board.id}/imprimir/frases`}
                   title="Imprime el 2027 y tus frases con letras recortadas de revista"
@@ -561,14 +569,26 @@ export function BoardView({ boardId }: { boardId: string }) {
               className="sticky top-[70px] rounded-panel bg-surface-soft p-4 max-[859px]:fixed max-[859px]:inset-x-2 max-[859px]:bottom-2 max-[859px]:top-auto max-[859px]:z-40 max-[859px]:flex max-[859px]:items-center max-[859px]:gap-3 max-[859px]:p-3 max-[859px]:shadow-[0_8px_30px_rgba(0,0,0,.18)]"
             >
               <p className="mb-3 text-[15px] font-semibold leading-snug max-[859px]:mb-0 max-[859px]:flex-1 max-[859px]:text-sm">
-                ¿Te inspira? Cuéntale a Nova tus metas y arma tu propio tablero.
+                ¿Te inspira? Úsalo de base para tu tablero, o cuéntale a Nova tus metas.
               </p>
-              <Link
-                href="/"
-                className="inline-flex h-11 shrink-0 items-center rounded-pill bg-accent px-5 font-semibold text-accent-on"
-              >
-                Crear el mío
-              </Link>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {ideas.length > 0 && (
+                  <RemixButton
+                    boardId={board.id}
+                    sourceName={board.display_name}
+                    own={false}
+                    label="⧉ Usar de base"
+                    up
+                    className="inline-flex h-11 items-center rounded-pill bg-accent px-5 font-semibold text-accent-on"
+                  />
+                )}
+                <Link
+                  href="/"
+                  className="inline-flex h-11 items-center rounded-pill bg-chip px-5 font-semibold"
+                >
+                  Desde cero
+                </Link>
+              </div>
             </aside>
           )}
         </div>
