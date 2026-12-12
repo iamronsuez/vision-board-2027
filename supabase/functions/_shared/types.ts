@@ -66,22 +66,7 @@ export type Snap = { snap_id: string; url: string; caption: string };
 /** Own photos per board, on top of the ideas. */
 export const MAX_SNAPS = 12;
 
-/** A progress note during the year ("Marzo: corrí mi primera 10K"), optionally about one
- * idea, optionally marking it achieved, optionally with a photo. Board-level, like Snap. */
-export type Checkin = {
-  checkin_id: string;
-  /** "2027-03" */
-  month: string;
-  text: string;
-  photo: string | null;
-  idea_id: string | null;
-  done: boolean;
-  created_at: string;
-};
-
-export const MAX_CHECKINS = 60;
-
-export type Layout = { ideas: Idea[]; snaps?: Snap[]; checkins?: Checkin[] };
+export type Layout = { ideas: Idea[]; snaps?: Snap[] };
 
 export type VersionOp =
   | "create"
@@ -95,8 +80,8 @@ export type VersionOp =
   | "nova"
   | "upload";
 
-/** set_head, snap and checkin change the board without creating a version. */
-export type IterateOp = VersionOp | "set_head" | "snap" | "checkin";
+/** set_head and snap change the board without creating a version. */
+export type IterateOp = VersionOp | "set_head" | "snap";
 
 /** Idea seed produced by Nova (coach) or the manual form. */
 export type IdeaSeed = {

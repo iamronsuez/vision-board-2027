@@ -116,7 +116,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
             ratio: img ? img.naturalWidth / img.naturalHeight : 4 / 3,
             title: i.title,
             affirmation: i.affirmation,
-            area: i.done ? `✓ ${i.area}` : i.area,
+            area: i.area,
             inset: insetOf(i),
           };
         }),

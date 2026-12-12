@@ -12,7 +12,6 @@ import {
   AREAS,
   MAX_IDEAS,
   MAX_SNAPS,
-  MAX_CHECKINS,
   composePrompt,
   MODIFIERS,
   type Idea,
@@ -39,7 +38,6 @@ const OPS: IterateOp[] = [
   "upload",
   "set_head",
   "snap",
-  "checkin",
 ];
 
 type Body = {
@@ -249,16 +247,13 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         .eq("board_id", board.id)
         .maybeSingle();
       if (!v) throw new HttpError(404, "Versión no encontrada");
-      // Own photos and check-ins belong to the board, not to a version: carry them to the version we move to.
+      // Own photos belong to the board, not to a version: carry them to the version we move to.
       if (board.head_version_id && board.head_version_id !== v.id) {
         const { data: cur } = await admin.from("board_versions").select("layout").eq("id", board.head_version_id).maybeSingle();
-        const from = cur?.layout as Layout | undefined;
+        const snaps = (cur?.layout as Layout | undefined)?.snaps ?? [];
         const lay = v.layout as Layout;
-        const snaps = from?.snaps ?? [];
-        const checkins = from?.checkins ?? [];
-        if (JSON.stringify([lay.snaps ?? [], lay.checkins ?? []]) !== JSON.stringify([snaps, checkins])) {
+        if (JSON.stringify(lay.snaps ?? []) !== JSON.stringify(snaps)) {
           lay.snaps = snaps;
-          lay.checkins = checkins;
           await admin.from("board_versions").update({ layout: lay }).eq("id", v.id);
         }
       }
@@ -268,64 +263,33 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
 
     // ---- snap: add / caption / remove one of the owner's own photos, in place on the head
     // version (no new version: they aren't ideas and don't use up the history).
-    if (op === "snap" || op === "checkin") {
+    if (op === "snap") {
       if (!board.head_version_id) throw new HttpError(409, "El tablero aún no tiene versiones");
       const { data: v } = await admin.from("board_versions").select("*").eq("id", board.head_version_id).single();
       const row = v as VersionRow;
       if (row.status === "pending" && Date.now() - Date.parse(row.created_at) < STALE_PENDING_MS)
         throw new HttpError(409, "Espera a que termine la versión que se está generando");
       const lay = row.layout;
+      const snaps = (lay.snaps ??= []);
       const action = str(args.action, 10);
-      const ownPhoto = async (raw: unknown) => {
-        const path = str(raw, 200);
+      const id = str(args.snap_id, 64);
+      const caption = (str(args.caption, 80) ?? "").trim();
+      if (action === "add") {
+        const path = str(args.path, 200);
         if (!path || !new RegExp(`^${user.id}/[A-Za-z0-9_-]{6,80}\\.(jpg|png|webp)$`).test(path))
           throw new HttpError(400, "Sube la foto desde la app");
+        if (snaps.length >= MAX_SNAPS) throw new HttpError(400, `Máximo ${MAX_SNAPS} fotos tuyas por tablero`);
         const url = publicStorageUrl("uploads", path);
         const traits = await checkUpload(visionUrl(url));
         if (!traits) throw new HttpError(422, "No pude ver la foto; prueba de nuevo o con otra (JPG o PNG)");
         if (!traits.appropriate) throw new HttpError(422, "Esa foto no se puede mostrar en el muro de la sala");
-        return url;
-      };
-      if (op === "checkin") {
-        const checkins = (lay.checkins ??= []);
-        if (action === "add") {
-          if (checkins.length >= MAX_CHECKINS) throw new HttpError(400, `Máximo ${MAX_CHECKINS} avances por tablero`);
-          const month = str(args.month, 7);
-          if (!month || !/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, "Elige el mes");
-          const text = (str(args.text, 200) ?? "").trim();
-          const ideaId = str(args.idea_id, 64);
-          if (ideaId && !lay.ideas.some((i) => i.idea_id === ideaId)) throw new HttpError(400, "Esa idea ya no está en el tablero");
-          const done = args.done === true && !!ideaId;
-          if (!text && !args.path && !done) throw new HttpError(400, "Cuenta qué avanzaste o sube una foto");
-          const photo = args.path ? await ownPhoto(args.path) : null;
-          checkins.push({
-            checkin_id: crypto.randomUUID(),
-            month,
-            text,
-            photo,
-            idea_id: ideaId ?? null,
-            done,
-            created_at: new Date().toISOString(),
-          });
-        } else if (action === "remove") {
-          const at = checkins.findIndex((c) => c.checkin_id === str(args.checkin_id, 64));
-          if (at === -1) throw new HttpError(404, "Ese avance ya no está");
-          checkins.splice(at, 1);
-        } else throw new HttpError(400, "args.action debe ser add o remove");
-      } else {
-        const snaps = (lay.snaps ??= []);
-        const id = str(args.snap_id, 64);
-        const caption = (str(args.caption, 80) ?? "").trim();
-        if (action === "add") {
-          if (snaps.length >= MAX_SNAPS) throw new HttpError(400, `Máximo ${MAX_SNAPS} fotos tuyas por tablero`);
-          snaps.push({ snap_id: crypto.randomUUID(), url: await ownPhoto(args.path), caption });
-        } else if (action === "caption" || action === "remove") {
-          const at = snaps.findIndex((x) => x.snap_id === id);
-          if (at === -1) throw new HttpError(404, "Esa foto ya no está");
-          if (action === "remove") snaps.splice(at, 1);
-          else snaps[at].caption = caption;
-        } else throw new HttpError(400, "args.action debe ser add, caption o remove");
-      }
+        snaps.push({ snap_id: crypto.randomUUID(), url, caption });
+      } else if (action === "caption" || action === "remove") {
+        const at = snaps.findIndex((x) => x.snap_id === id);
+        if (at === -1) throw new HttpError(404, "Esa foto ya no está");
+        if (action === "remove") snaps.splice(at, 1);
+        else snaps[at].caption = caption;
+      } else throw new HttpError(400, "args.action debe ser add, caption o remove");
       const { data: updated, error } = await admin
         .from("board_versions")
         .update({ layout: lay })

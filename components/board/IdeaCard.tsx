@@ -90,7 +90,6 @@ export function IdeaCard({
   onToggleSelect,
   onAction,
   canRemove = true,
-  achieved = false,
 }: {
   idea: Idea;
   index: number;
@@ -102,8 +101,6 @@ export function IdeaCard({
   onToggleSelect: () => void;
   onAction: (a: IdeaAction) => void;
   canRemove?: boolean;
-  /** A check-in marked it achieved. */
-  achieved?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -200,11 +197,6 @@ export function IdeaCard({
           {idea.locked ? " · fijada" : ""}
           {idea.image?.ref ? " · contigo" : ""}
         </small>
-        {achieved && (
-          <span className="mb-1 mt-0.5 inline-block rounded-full bg-[#2F7D4F] px-2 py-0.5 text-[11px] font-semibold">
-            ✓ Lograda
-          </span>
-        )}
         <p className="text-[15px] font-semibold leading-[1.25] [text-wrap:balance]">{idea.affirmation}</p>
       </div>
 

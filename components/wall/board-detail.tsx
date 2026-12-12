@@ -30,7 +30,6 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
   const shown = (viewId && history.find((v) => v.id === viewId)) || head;
   const ideas = ideasOf(shown);
   const tiles = useMemo(() => tilesOf(shown), [shown]);
-  const achieved = tiles.filter((t) => t.done).length;
   const [url, setUrl] = useState<string | null>(null);
 
   // Collage proposal, remembered on this screen.
@@ -130,7 +129,6 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
               <span>
                 {ideas.length} {ideas.length === 1 ? "idea" : "ideas"} · {history.length}{" "}
                 {history.length === 1 ? "versión" : "versiones"}
-                {achieved > 0 && <b className="font-semibold text-[#2F7D4F]"> · ✓ {achieved} {achieved === 1 ? "lograda" : "logradas"}</b>}
               </span>
               {isOld && (
                 <button className="font-semibold text-[#E2765C] underline" onClick={() => setViewId(null)}>
