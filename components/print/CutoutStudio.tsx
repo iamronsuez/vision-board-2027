@@ -16,6 +16,7 @@ import {
   type CutoutMode,
   type CutoutPalette,
   type CutoutSize,
+  type CutoutStyleChoice,
   type Fonts,
 } from "@/lib/print/cutouts";
 
@@ -35,6 +36,18 @@ const PALETTES: { id: CutoutPalette; label: string }[] = [
   { id: "pastel", label: "Pastel" },
 ];
 
+const STYLE_OPTIONS: { id: CutoutStyleChoice; label: string; hint: string }[] = [
+  { id: "revista", label: "📰 Revista", hint: "Retazos de revista, cada uno con su letra, color y corte" },
+  { id: "diario", label: "🗞 Diario", hint: "Titulares de diario en papel de periódico, con texto de fondo" },
+  { id: "etiqueta", label: "🏷 Etiquetadora", hint: "Cinta de etiquetadora con letras en relieve, una por palabra" },
+  { id: "washi", label: "🎀 Cinta washi", hint: "Palabras escritas con plumón sobre cinta adhesiva decorada" },
+  { id: "sticker", label: "⭐ Stickers", hint: "Letras gordas tipo sticker con borde blanco para recortar" },
+  { id: "sello", label: "🔖 Sello", hint: "Palabras estampadas con timbre de goma, con su marco" },
+  { id: "ficha", label: "🟫 Fichas de madera", hint: "Cada letra en una ficha cuadrada de madera" },
+  { id: "mano", label: "✍️ Escrito a mano", hint: "Palabras a mano en fichas rayadas, kraft o post-its" },
+  { id: "mezcla", label: "🎲 Mezcla de estilos", hint: "Cada frase en un estilo distinto" },
+];
+
 const FITS: { id: CutoutFit; label: string; hint: string }[] = [
   { id: "aireado", label: "Aireado", hint: "Cada frase centrada en su bloque, con aire entre ellas" },
   { id: "compacto", label: "Compacto", hint: "Las frases se juntan una tras otra y las letras se cortan entre líneas; si achicarlas un poco ahorra una hoja, lo hace" },
@@ -42,6 +55,7 @@ const FITS: { id: CutoutFit; label: string; hint: string }[] = [
 ];
 
 type Prefs = {
+  style: CutoutStyleChoice;
   fit: CutoutFit;
   paperId: string;
   landscape: boolean;
@@ -50,7 +64,7 @@ type Prefs = {
   palette: CutoutPalette;
   big2027: boolean;
 };
-const DEFAULTS: Prefs = { fit: "compacto", paperId: "a4", landscape: false, mode: "letras", size: "m", palette: "color", big2027: true };
+const DEFAULTS: Prefs = { style: "revista", fit: "compacto", paperId: "a4", landscape: false, mode: "letras", size: "m", palette: "color", big2027: true };
 const PREFS_KEY = "vb-cutouts-1";
 const EXAMPLES = "Este es mi año\nConfío en mí\nSantiago 2027";
 
@@ -112,7 +126,7 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
     () =>
       fonts
         ? buildCutouts(
-            { W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed, fit: prefs.fit },
+            { W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed, fit: prefs.fit, style: prefs.style },
             fonts,
           )
         : [],
@@ -123,7 +137,7 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
     () =>
       fonts && prefs.fit !== "aireado"
         ? buildCutouts(
-            { W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed, fit: "aireado" },
+            { W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed, fit: "aireado", style: prefs.style },
             fonts,
           ).length
         : sheets.length,
@@ -181,7 +195,7 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
                 <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
                   ✂️ Frases recortadas · {board.display_name}
                 </h1>
-                <p className="text-sm text-ink-muted">Letras estilo revista para recortar y pegar en tu tablero de papel.</p>
+                <p className="text-sm text-ink-muted">Letras para recortar y pegar en tu tablero de papel: revista, diario, etiquetas, stickers, sellos y más.</p>
               </div>
               <div className="flex gap-2">
                 <button
@@ -268,6 +282,18 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
                   )}
                 </Group>
 
+                <Group label="Estilo">
+                  <div className="flex flex-wrap gap-1.5">
+                    {STYLE_OPTIONS.map((o) => (
+                      <Chip key={o.id} on={prefs.style === o.id} onClick={() => set({ style: o.id })}>
+                        {o.label}
+                      </Chip>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-muted">{STYLE_OPTIONS.find((o) => o.id === prefs.style)?.hint}</p>
+                </Group>
+
+                {(prefs.style === "revista" || prefs.style === "diario" || prefs.style === "mezcla") && (
                 <Group label="Recorte">
                   <div className="flex flex-wrap gap-1.5">
                     {MODES.map((m) => (
@@ -278,6 +304,7 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
                   </div>
                   <p className="mt-1.5 text-xs text-ink-muted">{MODES.find((m) => m.id === prefs.mode)?.hint}</p>
                 </Group>
+                )}
 
                 <Group label="Letras">
                   <div className="flex flex-wrap gap-1.5">
