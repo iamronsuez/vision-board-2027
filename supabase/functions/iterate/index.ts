@@ -137,16 +137,21 @@ class Work {
         ideaId: idea.idea_id,
         n: this.n,
         kind: "image",
-        prompt: composePrompt(idea.image),
+        ref: idea.image.ref ?? null,
+        prompt: idea.image.ref
+          ? composePrompt(idea.image, "Keep the face and identity of the person in the reference photo")
+          : composePrompt(idea.image),
       }).then(
         (url) => {
           idea.image.url = url;
           delete idea.image.uploaded;
           this.onProgress?.();
-          // Catalogue our own generation in the library (kind "generated"), in the background.
-          background(
-            ingest(this.admin, { kind: "generated", url, source: "flux", query: idea.image.prompt, area: idea.area }),
-          );
+          // Catalogue our own generation in the library (kind "generated"), in the background —
+          // never images made from someone's photo (their likeness stays on their board).
+          if (!idea.image.ref)
+            background(
+              ingest(this.admin, { kind: "generated", url, source: "flux", query: idea.image.prompt, area: idea.area }),
+            );
         },
         (err) => {
           idea.image.url = prev; // keep the parent's image (plan B)
@@ -245,7 +250,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       .from("board_versions")
       .select("id", { count: "exact", head: true })
       .eq("board_id", board.id);
-    if ((count ?? 0) >= MAX_VERSIONS) throw new HttpError(429, `Llegaste al máximo de ${MAX_VERSIONS} versiones`);
+    if (op !== "lock" && (count ?? 0) >= MAX_VERSIONS) throw new HttpError(429, `Llegaste al máximo de ${MAX_VERSIONS} versiones`);
 
     // ---- 2. parent = from_version_id or current head
     let parent: VersionRow | null = null;
@@ -263,6 +268,28 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       if (!data) throw new HttpError(404, "Versión de origen no encontrada");
       parent = data as VersionRow;
       if (parent.status === "pending") throw new HttpError(409, "Esa versión aún se está generando");
+    }
+
+    // ---- pin/unpin the current version in place: no new version, no history noise
+    if (op === "lock" && parent && parent.id === board.head_version_id) {
+      if (typeof args.locked !== "boolean") throw new HttpError(400, "args.locked debe ser true o false");
+      const lay = parent.layout;
+      let hit = false;
+      for (const idea of lay.ideas) {
+        if (ideaIds.includes(idea.idea_id)) {
+          idea.locked = args.locked;
+          hit = true;
+        }
+      }
+      if (!hit) throw new HttpError(400, "Indica qué ideas fijar");
+      const { data: updated, error } = await admin
+        .from("board_versions")
+        .update({ layout: lay })
+        .eq("id", parent.id)
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      return json({ version: updated });
     }
 
     // ---- 3. copy layout + modifiers, reset `changed`
@@ -296,7 +323,16 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         const mod = str(args.modifier, 40);
         if (mod && !MODIFIERS[mod]) throw new HttpError(400, "Estilo no permitido");
         if (!targets().length) throw new HttpError(400, "No hay ideas sin fijar para regenerar");
-        label = mod ? `regenerar · ${mod}` : "regenerar";
+        if (args.with_photo === true && !targets().some((i) => i.photo?.source === "upload"))
+          throw new HttpError(400, "Primero inserta tu foto en esa idea (📷)");
+        label =
+          args.with_photo === true
+            ? "contigo en la imagen"
+            : args.with_photo === false
+              ? "sin tu foto"
+              : mod
+                ? `regenerar · ${mod}`
+                : "regenerar";
         break;
       }
       case "restyle": {
@@ -478,6 +514,11 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         case "restyle": {
           const mod = str(args.modifier, 40);
           for (const idea of targets()) {
+            if (op === "regenerate" && args.with_photo === true) {
+              if (idea.photo?.source !== "upload" || !idea.photo.url) continue;
+              idea.image.ref = idea.photo.url;
+            }
+            if (op === "regenerate" && args.with_photo === false) delete idea.image.ref;
             if (mod && !idea.image.style.includes(mod)) idea.image.style.push(mod);
             touched.add(idea);
             work.image(idea);
@@ -533,6 +574,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
               source: "upload",
               license: null,
             };
+            if (idea.image.ref) idea.image.ref = u.url; // next generation uses the new photo
           } else {
             idea.image.url = u.url;
             idea.image.uploaded = true;
@@ -544,8 +586,15 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
           const p = plan!;
           for (const ch of p.changes) {
             const idea = byId.get(ch.idea_id);
-            if (!idea || idea.locked) continue;
+            if (!idea) continue; // Nova only touches pinned ideas the message names explicitly
             let regen = ch.regenerate;
+            if (ch.use_owner_photo === true && idea.photo?.source === "upload" && idea.photo.url) {
+              if (idea.image.ref !== idea.photo.url) regen = true;
+              idea.image.ref = idea.photo.url;
+            } else if (ch.use_owner_photo === false && idea.image.ref) {
+              delete idea.image.ref;
+              regen = true;
+            }
             if (ch.prompt && ch.prompt.trim() && ch.prompt !== idea.image.prompt) {
               idea.image.prompt = ch.prompt.trim().slice(0, 400);
               regen = true;

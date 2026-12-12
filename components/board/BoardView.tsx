@@ -94,6 +94,8 @@ export function BoardView({ boardId }: { boardId: string }) {
         return run("swap_photo", [ideaId]);
       case "upload":
         return uploadAndRun([ideaId]);
+      case "me":
+        return run("regenerate", [ideaId], { with_photo: a.on });
       case "edit_affirmation":
         return run("edit_affirmation", [ideaId], { text: a.text });
       case "lock":

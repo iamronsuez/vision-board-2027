@@ -29,6 +29,8 @@ export type IdeaImage = {
   style: string[];
   /** true when url is a photo the owner uploaded (not FLUX). */
   uploaded?: boolean;
+  /** Owner photo used as the reference when generating ("ponerme en la imagen"). */
+  ref?: string | null;
 };
 
 export type IdeaPhoto = {

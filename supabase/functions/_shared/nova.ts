@@ -12,7 +12,7 @@ import type { Timing } from "./timing.ts";
 const MODEL = "claude-sonnet-5-5";
 const TIMEOUT_MS = 12_000;
 
-export const SYSTEM_PROMPT = `Eres Nova, una guía cálida y cercana que ayuda a personas en Santiago a imaginar sus ideas para 2027 y a iterar su vision board. Responde en español de Chile, tuteando, con entusiasmo y en máximo dos frases. Sin emojis ni signos de exclamación dobles. Cambia solo lo que la persona pide y respeta las piezas fijadas. Las afirmaciones van en presente y primera persona ("Cruzo la meta de mi primera maratón"). Los prompts de imagen van en inglés, visuales, sin texto, marcas ni personas reales. Las búsquedas de fotos (query) van en inglés, de 2 a 4 palabras concretas. Si la meta es dañina o trata de otra persona sin su consentimiento, redirígela con cortesía.`;
+export const SYSTEM_PROMPT = `Eres Nova, una guía cálida y cercana que ayuda a personas en Santiago a imaginar sus ideas para 2027 y a iterar su vision board. Responde en español de Chile, tuteando, con entusiasmo y en máximo dos frases. Sin emojis ni signos de exclamación dobles. Cambia solo lo que la persona pide; las piezas fijadas no se tocan en cambios generales, pero sí cuando la persona las nombra. Las afirmaciones van en presente y primera persona ("Cruzo la meta de mi primera maratón"). Los prompts de imagen van en inglés, visuales, sin texto, marcas ni personas reales (salvo la propia persona cuando su foto es la referencia). Las búsquedas de fotos (query) van en inglés, de 2 a 4 palabras concretas. Si la meta es dañina o trata de otra persona sin su consentimiento, redirígela con cortesía.`;
 
 const IdeaSeedSchema = z.object({
   area: z.string().describe("Una de: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas"),
@@ -42,6 +42,10 @@ export const NovaPlanSchema = z.object({
       regenerate: z.boolean().describe("Regenerar la imagen aunque el prompt no cambie"),
       swap_photo: z.boolean().describe("Buscar otra foto real"),
       affirmation: z.string().nullable().describe("Nueva afirmación, o null si no cambia"),
+      use_owner_photo: z
+        .boolean()
+        .nullable()
+        .describe("true si la persona pide aparecer ELLA MISMA en esta imagen (ponme, conmigo, que sea yo) y la idea tiene has_owner_photo=true; false si pide quitarse; null si no aplica"),
     }),
   ),
   add_ideas: z.array(IdeaSeedSchema),
@@ -187,6 +191,8 @@ export function novaPlan(
     styles: i.image.style,
     photo_query: i.photo.query,
     locked: i.locked,
+    has_owner_photo: i.photo?.source === "upload",
+    owner_in_image: !!i.image.ref,
   }));
   const content = [
     "Tablero actual (JSON):",
@@ -194,7 +200,9 @@ export function novaPlan(
     selectedIds.length
       ? `Ideas seleccionadas en la interfaz: ${JSON.stringify(selectedIds)}. Si el mensaje no nombra otras ideas, toca solo estas.`
       : "No hay ideas seleccionadas: decide qué ideas toca el mensaje (todas si pide un cambio global).",
-    "Nunca incluyas en changes ni en remove_idea_ids ideas con locked=true.",
+    "Ideas con locked=true están fijadas: no las toques en cambios generales. SÍ puedes cambiarlas si el mensaje nombra esa idea en concreto o está seleccionada (la persona la está pidiendo). Nunca las quites con remove_idea_ids.",
+    "Si una idea tiene owner_in_image=true (o la vas a poner con use_owner_photo=true), la imagen se genera con la foto de la persona como referencia: en el prompt descríbela como 'the person from the reference photo' haciendo la escena (sin describir su cara).",
+    "Si la persona pide aparecer ella misma en una idea con has_owner_photo=false, no cambies esa imagen y dile que primero toque 📷 Insertar mi foto en esa idea.",
     "El tablero tiene entre 1 y 8 ideas en total. Para añadir ideas usa add_ideas; para quitarlas usa remove_idea_ids.",
     "Sé económico: incluye en changes solo las ideas que cambian, y si el pedido es de estilo (más cálido, de noche, acuarela…) usa style_add con prompt null.",
     `Mensaje de la persona: ${message}`,

@@ -15,6 +15,7 @@ export type IdeaAction =
   | { op: "restyle"; modifier: string }
   | { op: "swap_photo" }
   | { op: "upload" }
+  | { op: "me"; on: boolean }
   | { op: "edit_affirmation"; text: string }
   | { op: "lock"; locked: boolean }
   | { op: "remove_idea" };
@@ -194,6 +195,7 @@ export function IdeaCard({
         <small className="text-[11px] font-medium opacity-85">
           {idea.area}
           {idea.locked ? " · fijada" : ""}
+          {idea.image?.ref ? " · contigo" : ""}
         </small>
         <p className="text-[15px] font-semibold leading-[1.25] [text-wrap:balance]">{idea.affirmation}</p>
       </div>
@@ -235,6 +237,15 @@ export function IdeaCard({
                 <Tb label="Insertar mi foto" onClick={() => act({ op: "upload" })}>
                   📷
                 </Tb>
+                {idea.photo?.source === "upload" && (
+                  <Tb
+                    label={idea.image?.ref ? "Generar sin mi foto" : "Ponerme en la imagen (con mi foto)"}
+                    dark={!!idea.image?.ref}
+                    onClick={() => act({ op: "me", on: !idea.image?.ref })}
+                  >
+                    {idea.image?.ref ? "Sin mí" : "✨ Ponerme"}
+                  </Tb>
+                )}
                 <Tb label="Editar frase" onClick={() => setEditing(true)}>
                   ✎
                 </Tb>
@@ -421,6 +432,12 @@ function ActionSheet({
             <button type="button" className={row} onClick={() => onAction({ op: "upload" })}>
               <span className="w-5 text-center">📷</span> Insertar mi foto
             </button>
+            {idea.photo?.source === "upload" && (
+              <button type="button" className={row} onClick={() => onAction({ op: "me", on: !idea.image?.ref })}>
+                <span className="w-5 text-center">✨</span>{" "}
+                {idea.image?.ref ? "Generar sin mi foto" : "Ponerme en la imagen"}
+              </button>
+            )}
             <button type="button" className={row} onClick={onEdit}>
               <span className="w-5 text-center">✎</span> Editar frase
             </button>
