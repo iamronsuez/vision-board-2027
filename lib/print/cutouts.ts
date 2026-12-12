@@ -6,6 +6,9 @@
 export type CutoutMode = "letras" | "palabras" | "mixto";
 export type CutoutSize = "s" | "m" | "l";
 export type CutoutPalette = "color" | "bn" | "pastel";
+/** aireado: one centred block per phrase · compacto: phrases flow one after another, tight
+ * gaps, small margins · una: compacto with the letters scaled so everything fits one sheet. */
+export type CutoutFit = "aireado" | "compacto" | "una";
 
 export type CutoutOpts = {
   W: number; // sheet mm
@@ -16,6 +19,7 @@ export type CutoutOpts = {
   big2027: boolean;
   phrases: string[];
   seed: number;
+  fit: CutoutFit;
 };
 
 type Face = { v: string; style: string; weight: number; caps?: boolean };
@@ -129,12 +133,12 @@ function metrics(text: string, face: number, fonts: Fonts) {
 }
 
 /** One scrap: picks face/colours/tilt and measures the ink box. */
-function scrap(text: string, size: number, rand: () => number, fonts: Fonts, palette: [string, string][], letter: boolean): Token {
+function scrap(text: string, size: number, rand: () => number, fonts: Fonts, palette: [string, string][], letter: boolean, tight = false): Token {
   const face = Math.floor(rand() * FACES.length);
   let t = text;
   if (FACES[face].caps) t = t.toUpperCase();
   else if (letter && /\p{L}/u.test(t)) t = rand() < 0.55 ? t.toUpperCase() : t.toLowerCase();
-  const s = size * (letter ? 0.85 + rand() * 0.4 : 0.92 + rand() * 0.16);
+  const s = size * (letter ? (tight ? 0.92 + rand() * 0.18 : 0.85 + rand() * 0.4) : 0.92 + rand() * 0.16);
   const m = metrics(t, face, fonts);
   const k = s / 100;
   const inkW = Math.max((m.left + m.right) * k, s * 0.25);
@@ -160,26 +164,29 @@ function scrap(text: string, size: number, rand: () => number, fonts: Fonts, pal
   };
 }
 
-type Word = { tokens: Token[]; w: number; gap: number };
+/** lead: space before this word when it isn't first on its line (wider between phrases). */
+type Word = { tokens: Token[]; w: number; gap: number; lead?: number };
 
-function words(text: string, size: number, mode: CutoutMode, rand: () => number, fonts: Fonts, palette: [string, string][]): Word[] {
+function words(text: string, size: number, mode: CutoutMode, rand: () => number, fonts: Fonts, palette: [string, string][], tight = false): Word[] {
   return text
     .split(/\s+/)
     .filter(Boolean)
     .map((w) => {
       const asLetters = mode === "letras" || (mode === "mixto" && rand() < 0.5);
       const tokens = asLetters
-        ? [...w].map((ch) => scrap(ch, size, rand, fonts, palette, true))
-        : [scrap(w, size, rand, fonts, palette, false)];
+        ? [...w].map((ch) => scrap(ch, size, rand, fonts, palette, true, tight))
+        : [scrap(w, size, rand, fonts, palette, false, tight)];
       const gap = size * (asLetters ? 0.14 : 0.08);
       return { tokens, gap, w: tokens.reduce((a, t) => a + t.w, 0) + gap * (tokens.length - 1) };
     });
 }
 
-/** Splits words into centred lines no wider than maxW (shrinking any word that's too wide). */
-function lines(ws: Word[], maxW: number, space: number) {
+/** Splits words into lines no wider than maxW (shrinking any word that's too wide). With
+ * `split`, a letter-by-letter word that doesn't fit is broken across lines (saves paper). */
+function lines(ws: Word[], maxW: number, space: number, split = false) {
+  const wordW = (w: Word) => w.tokens.reduce((a, t) => a + t.w, 0) + w.gap * (w.tokens.length - 1);
   for (const w of ws)
-    if (w.w > maxW) {
+    if (w.w > maxW && !(split && w.tokens.length > 1)) {
       const k = maxW / w.w;
       for (const t of w.tokens) {
         t.w *= k;
@@ -194,44 +201,108 @@ function lines(ws: Word[], maxW: number, space: number) {
   const out: Word[][] = [];
   let cur: Word[] = [];
   let x = 0;
-  for (const w of ws) {
-    const add = (cur.length ? space : 0) + w.w;
-    if (cur.length && x + add > maxW) {
-      out.push(cur);
-      cur = [];
-      x = 0;
+  const queue = [...ws];
+  while (queue.length) {
+    const w = queue.shift()!;
+    const gap = cur.length ? (w.lead ?? space) : 0;
+    if (x + gap + w.w <= maxW || (!cur.length && !(split && w.tokens.length > 1))) {
+      x += gap + w.w;
+      cur.push(w);
+      continue;
     }
-    x += (cur.length ? space : 0) + w.w;
-    cur.push(w);
+    if (split && w.tokens.length > 1) {
+      // Take as many letters as fit on this line (at least 2, so no lone letter at the end).
+      let n = 0;
+      let used = x + gap;
+      while (n < w.tokens.length && used + w.tokens[n].w + (n ? w.gap : 0) <= maxW) used += w.tokens[n++].w + (n > 1 ? w.gap : 0);
+      if (n >= 2 && w.tokens.length - n >= 2) {
+        const head: Word = { ...w, tokens: w.tokens.slice(0, n) };
+        head.w = wordW(head);
+        const tail: Word = { ...w, tokens: w.tokens.slice(n), lead: undefined };
+        tail.w = wordW(tail);
+        cur.push(head);
+        out.push(cur);
+        cur = [];
+        x = 0;
+        queue.unshift(tail);
+        continue;
+      }
+      if (!cur.length) {
+        // Wider than the sheet on its own line and can't split nicely: take what fits.
+        const m = Math.max(1, n);
+        const head: Word = { ...w, tokens: w.tokens.slice(0, m) };
+        head.w = wordW(head);
+        out.push([head]);
+        if (m < w.tokens.length) {
+          const tail: Word = { ...w, tokens: w.tokens.slice(m), lead: undefined };
+          tail.w = wordW(tail);
+          queue.unshift(tail);
+        }
+        continue;
+      }
+    }
+    out.push(cur);
+    cur = [];
+    x = 0;
+    queue.unshift(w);
   }
   if (cur.length) out.push(cur);
   return out;
 }
 
 export function buildCutouts(o: CutoutOpts, fonts: Fonts): CutoutSheet[] {
+  if (o.fit === "aireado") return layout(o, fonts, 1);
+  if (o.fit === "compacto") {
+    // If shrinking the letters a little (≤ 18 %) saves a sheet, do it.
+    const full = layout(o, fonts, 1);
+    if (full.length < 2 || layout(o, fonts, 0.82).length >= full.length) return full;
+    let lo = 0.82;
+    let hi = 1;
+    for (let i = 0; i < 8; i++) {
+      const mid = (lo + hi) / 2;
+      if (layout(o, fonts, mid).length < full.length) lo = mid;
+      else hi = mid;
+    }
+    return layout(o, fonts, lo);
+  }
+  // Largest letter scale (up to 1.6×) that still fits on a single sheet.
+  let lo = 0.15;
+  let hi = 1.6;
+  if (layout(o, fonts, hi).length <= 1) return layout(o, fonts, hi);
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (layout(o, fonts, mid).length <= 1) lo = mid;
+    else hi = mid;
+  }
+  return layout(o, fonts, lo);
+}
+
+function layout(o: CutoutOpts, fonts: Fonts, scale: number): CutoutSheet[] {
+  const tight = o.fit !== "aireado";
   const rand = rng(o.seed * 7919 + 17);
   const short = Math.min(o.W, o.H);
-  const margin = clamp(short * 0.05, 3, 10);
+  const margin = tight ? clamp(short * 0.03, 2.5, 6) : clamp(short * 0.05, 3, 10);
   const contentW = o.W - margin * 2;
   const contentH = o.H - margin * 2;
-  const base = (o.W / { s: 26, m: 18, l: 12 }[o.size]) * (o.W > o.H ? 0.8 : 1);
+  const base = (o.W / { s: 26, m: 18, l: 12 }[o.size]) * (o.W > o.H ? 0.8 : 1) * scale;
   const palette = PALETTES[o.palette];
-  const rowGap = base * 0.35;
-  const blockGap = base * 0.9;
+  const rowGap = base * (tight ? 0.16 : 0.35);
+  const blockGap = tight ? rowGap : base * 0.9;
+  const space = base * (tight ? 0.3 : 0.45);
 
-  type Line = { words: Word[]; w: number; h: number };
+  type Line = { words: Word[]; w: number; h: number; center?: boolean };
   type Block = Line[];
   const blocks: Block[] = [];
-  const toBlock = (ls: Word[][], space: number): Block =>
+  const toBlock = (ls: Word[][], sp: number): Block =>
     ls.map((ws) => {
-      const w = ws.reduce((a, x) => a + x.w, 0) + space * (ws.length - 1);
+      const w = ws.reduce((a, x) => a + x.w, 0) + sp * (ws.length - 1);
       const h = Math.max(...ws.flatMap((x) => x.tokens.map((t) => t.h)));
       return { words: ws, w, h };
     });
 
   if (o.big2027) {
     // Four big digits across the sheet (letters, whatever the mode).
-    let size = Math.min(contentW / 3.3, contentH * 0.42);
+    let size = Math.min(contentW / 3.3, contentH * (tight ? 0.26 : 0.42)) * Math.min(1, scale);
     let ws = words("2027", size, "letras", rand, fonts, palette);
     const fit = contentW / ((ws[0].w + size * 0.36) * 1.08);
     if (fit < 1) {
@@ -240,44 +311,53 @@ export function buildCutouts(o: CutoutOpts, fonts: Fonts): CutoutSheet[] {
     }
     for (const w of ws) w.gap = size * 0.12;
     ws[0].w = ws[0].tokens.reduce((a, t) => a + t.w, 0) + ws[0].gap * 3;
-    blocks.push(toBlock(lines(ws, contentW, 0), 0));
+    blocks.push(toBlock(lines(ws, contentW, 0), 0).map((l) => ({ ...l, center: true })));
   }
-  for (const p of o.phrases) {
-    const text = p.trim();
-    if (!text) continue;
-    const space = base * 0.45;
-    blocks.push(toBlock(lines(words(text, base, o.mode, rand, fonts, palette), contentW, space), space));
+  const texts = o.phrases.map((p) => p.trim()).filter(Boolean);
+  if (tight) {
+    // One stream: phrases follow each other on the same line, a wider gap between them.
+    const ws: Word[] = [];
+    texts.forEach((t, i) => {
+      const pw = words(t, base, o.mode, rand, fonts, palette, true);
+      if (i > 0 && pw[0]) pw[0].lead = space * 1.8;
+      ws.push(...pw);
+    });
+    if (ws.length) blocks.push(toBlock(lines(ws, contentW, space, true), space));
+  } else {
+    for (const t of texts) blocks.push(toBlock(lines(words(t, base, o.mode, rand, fonts, palette), contentW, space), space));
   }
 
-  // Place blocks top-down; a block that doesn't fit on the rest of the sheet starts a new one.
+  // Place blocks top-down; a block that doesn't fit on the rest of the sheet starts a new one
+  // (compacto: only lines matter, a block may continue on the next sheet).
   const sheets: CutoutSheet[] = [];
   let sheet: CutoutSheet = { w: o.W, h: o.H, tokens: [] };
   let y = margin;
   const blockH = (b: Block) => b.reduce((a, l) => a + l.h, 0) + rowGap * (b.length - 1);
   for (const b of blocks) {
-    const bh = blockH(b);
-    if (sheet.tokens.length && y + bh > o.H - margin) {
+    if (!tight && sheet.tokens.length && y + blockH(b) > o.H - margin) {
       sheets.push(sheet);
       sheet = { w: o.W, h: o.H, tokens: [] };
       y = margin;
     }
     for (const line of b) {
-      if (sheet.tokens.length && y + line.h > o.H - margin) {
+      if (sheet.tokens.length && y + line.h > o.H - margin + 0.01) {
         sheets.push(sheet);
         sheet = { w: o.W, h: o.H, tokens: [] };
         y = margin;
       }
-      let x = margin + (contentW - line.w) / 2;
-      const space = line.words.length > 1 ? (line.w - line.words.reduce((a, w) => a + w.w, 0)) / (line.words.length - 1) : 0;
-      for (const w of line.words) {
+      const used = line.words.reduce((a, w, i) => a + w.w + (i ? (w.lead ?? space) : 0), 0);
+      // compacto: left-aligned rows (the 2027 row stays centred).
+      let x = margin + (tight && !line.center ? 0 : (contentW - used) / 2);
+      line.words.forEach((w, i) => {
+        if (i) x += w.lead ?? space;
         for (const t of w.tokens) {
           t.x = x;
           t.y = y + (line.h - t.h) / 2 + (rand() * 2 - 1) * t.h * 0.06;
           sheet.tokens.push(t);
           x += t.w + w.gap;
         }
-        x += space - w.gap;
-      }
+        x -= w.gap;
+      });
       y += line.h + rowGap;
     }
     y += blockGap - rowGap;

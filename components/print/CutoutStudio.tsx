@@ -12,6 +12,7 @@ import {
   drawCutoutSheet,
   loadCutoutFonts,
   renderCutoutSheet,
+  type CutoutFit,
   type CutoutMode,
   type CutoutPalette,
   type CutoutSize,
@@ -34,7 +35,14 @@ const PALETTES: { id: CutoutPalette; label: string }[] = [
   { id: "pastel", label: "Pastel" },
 ];
 
+const FITS: { id: CutoutFit; label: string; hint: string }[] = [
+  { id: "aireado", label: "Aireado", hint: "Cada frase centrada en su bloque, con aire entre ellas" },
+  { id: "compacto", label: "Compacto", hint: "Las frases se juntan una tras otra y las letras se cortan entre líneas; si achicarlas un poco ahorra una hoja, lo hace" },
+  { id: "una", label: "Todo en 1 hoja", hint: "Compacto y ajusta el tamaño de las letras para que todo quepa en una hoja" },
+];
+
 type Prefs = {
+  fit: CutoutFit;
   paperId: string;
   landscape: boolean;
   mode: CutoutMode;
@@ -42,7 +50,7 @@ type Prefs = {
   palette: CutoutPalette;
   big2027: boolean;
 };
-const DEFAULTS: Prefs = { paperId: "a4", landscape: false, mode: "letras", size: "m", palette: "color", big2027: true };
+const DEFAULTS: Prefs = { fit: "compacto", paperId: "a4", landscape: false, mode: "letras", size: "m", palette: "color", big2027: true };
 const PREFS_KEY = "vb-cutouts-1";
 const EXAMPLES = "Este es mi año\nConfío en mí\nSantiago 2027";
 
@@ -103,9 +111,23 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
   const sheets = useMemo(
     () =>
       fonts
-        ? buildCutouts({ W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed }, fonts)
+        ? buildCutouts(
+            { W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed, fit: prefs.fit },
+            fonts,
+          )
         : [],
     [fonts, W, H, prefs, phrases, seed],
+  );
+  // How many sheets the airy layout would take, to show what compacting saves.
+  const airy = useMemo(
+    () =>
+      fonts && prefs.fit !== "aireado"
+        ? buildCutouts(
+            { W, H, mode: prefs.mode, size: prefs.size, palette: prefs.palette, big2027: prefs.big2027, phrases, seed, fit: "aireado" },
+            fonts,
+          ).length
+        : sheets.length,
+    [fonts, W, H, prefs, phrases, seed, sheets.length],
   );
 
   async function print() {
@@ -222,6 +244,28 @@ export function CutoutStudio({ boardId }: { boardId: string }) {
                     placeholder={EXAMPLES}
                     className="w-full rounded-[12px] border border-line bg-bg px-3 py-2 text-[15px] outline-none focus:border-accent"
                   />
+                </Group>
+
+                <Group label="Ajuste · ahorrar hojas">
+                  <div className="flex flex-wrap gap-1.5">
+                    {FITS.map((f) => (
+                      <Chip key={f.id} on={prefs.fit === f.id} onClick={() => set({ fit: f.id })}>
+                        {f.label}
+                      </Chip>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-muted">{FITS.find((f) => f.id === prefs.fit)?.hint}</p>
+                  {fonts && sheets.length > 0 && (
+                    <p className="mt-1.5 text-sm font-semibold">
+                      {sheets.length} {sheets.length === 1 ? "hoja" : "hojas"}
+                      {airy > sheets.length && (
+                        <span className="font-normal text-[#2F7D4F]">
+                          {" "}
+                          · ahorras {airy - sheets.length} de {airy}
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </Group>
 
                 <Group label="Recorte">
