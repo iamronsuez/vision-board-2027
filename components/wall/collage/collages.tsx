@@ -47,6 +47,7 @@ function Photo({ idea, i, w, h, pending, rounded = 4 }: { idea: Idea; i: number;
 }
 
 function AreaTag({ area, className = "" }: { area: string; className?: string }) {
+  if (!area) return null;
   return (
     <span
       className={`rounded-full bg-[rgba(255,255,255,.92)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[.08em] text-[#B9543C] ${className}`}
@@ -92,7 +93,7 @@ function GalleryCollage({ ideas, ratios, box, pending }: Props) {
                   <CreditOverlay idea={idea} />
                 </div>
                 <figcaption className="pt-2" style={{ height: CAPTION }}>
-                  <p className="truncate text-[15px] font-semibold leading-5 text-[#221A14]">{idea.title}</p>
+                  {idea.title && <p className="truncate text-[15px] font-semibold leading-5 text-[#221A14]">{idea.title}</p>}
                   <p className="line-clamp-2 font-hand text-[22px] leading-[24px] text-[#4A3A2E]">{idea.affirmation}</p>
                 </figcaption>
               </figure>
@@ -188,7 +189,7 @@ function MasonryCollage({ ideas, ratios, box, pending }: Props) {
             <CreditOverlay idea={idea} />
           </div>
           <figcaption className="px-3.5 pb-3 pt-2.5">
-            <p className="text-[15px] font-semibold leading-5 text-[#221A14]">{idea.title}</p>
+            {idea.title && <p className="text-[15px] font-semibold leading-5 text-[#221A14]">{idea.title}</p>}
             <p className="mt-0.5 font-hand text-[22px] leading-[24px] text-[#4A3A2E]">{idea.affirmation}</p>
           </figcaption>
         </figure>

@@ -59,7 +59,14 @@ export type Idea = {
   changed: boolean;
 };
 
-export type Layout = { ideas: Idea[] };
+/** A photo of the owner's own (family, places, themselves) placed in the collage between the
+ * ideas. Not an idea: it doesn't count toward MAX_IDEAS and ops on ideas never touch it. */
+export type Snap = { snap_id: string; url: string; caption: string };
+
+/** Own photos per board, on top of the ideas. */
+export const MAX_SNAPS = 12;
+
+export type Layout = { ideas: Idea[]; snaps?: Snap[] };
 
 export type VersionOp =
   | "create"
@@ -73,7 +80,8 @@ export type VersionOp =
   | "nova"
   | "upload";
 
-export type IterateOp = VersionOp | "set_head";
+/** set_head and snap change the board without creating a version. */
+export type IterateOp = VersionOp | "set_head" | "snap";
 
 /** Idea seed produced by Nova (coach) or the manual form. */
 export type IdeaSeed = {

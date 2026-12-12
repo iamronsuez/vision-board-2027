@@ -7,12 +7,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 import { Chip } from "@/components/nova/NovaChat";
-import { ideasOf, useBoard } from "@/components/board/use-board";
+import { useBoard } from "@/components/board/use-board";
 import { ideaSrc } from "@/components/wall/data";
-import { iterate } from "@/lib/functions";
-import { pickImage, uploadPhoto } from "@/lib/upload";
+import { addSnaps, pickImages } from "@/lib/upload";
 import { sized } from "@/lib/img";
-import { MAX_IDEAS, type Idea } from "@/lib/board";
+import { MAX_SNAPS, collageTiles, type Idea, type Layout } from "@/lib/board";
 import {
   buildSheets,
   FRAMES,
@@ -51,8 +50,11 @@ const DEFAULTS: Prefs = {
 };
 
 export function PrintStudio({ boardId }: { boardId: string }) {
-  const { board, setBoard, head, isOwner, loading, notFound, applyVersion } = useBoard(boardId);
-  const ideas = ideasOf(head);
+  const { board, head, isOwner, loading, notFound, applyVersion } = useBoard(boardId);
+  // Ideas plus the owner's own photos, in collage order (the print matches the wall).
+  const layout = head?.layout as unknown as Layout | null;
+  const ideas = useMemo(() => collageTiles(layout), [layout]);
+  const snapCount = layout?.snaps?.length ?? 0;
 
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [seed, setSeed] = useState(0);
@@ -180,25 +182,14 @@ export function PrintStudio({ boardId }: { boardId: string }) {
 
   function addPhoto() {
     if (!board || !head) return;
-    const picking = pickImage(); // opens inside the click
+    const picking = pickImages(); // opens inside the click
     (async () => {
-      const file = await picking;
-      if (!file) return;
+      const files = (await picking).slice(0, MAX_SNAPS - snapCount);
+      if (!files.length) return;
       setError(null);
-      try {
-        setStatus("Subiendo tu foto…");
-        const path = await uploadPhoto(file);
-        setStatus("Nova está mirando tu foto…");
-        const res = await iterate({ board_id: board.id, from_version_id: head.id, op: "upload", args: { path } });
-        if (res?.version) {
-          applyVersion(res.version);
-          setBoard((b) => (b ? { ...b, head_version_id: res.version!.id } : b));
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "No se pudo subir la foto");
-      } finally {
-        setStatus(null);
-      }
+      const { failed, error } = await addSnaps(board.id, files, setStatus, applyVersion);
+      if (failed) setError(failed === files.length ? (error ?? "No se pudo subir") : `${failed} no se pudieron subir: ${error}`);
+      setStatus(null);
     })();
   }
 
@@ -358,7 +349,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                       <button
                         key={i.idea_id}
                         type="button"
-                        title={off ? `Incluir ${i.title}` : `Quitar ${i.title} de la impresión`}
+                        title={off ? `Incluir ${i.title || "tu foto"}` : `Quitar ${i.title || "tu foto"} de la impresión`}
                         onClick={() =>
                           setExcluded((prev) => {
                             const next = new Set(prev);
@@ -375,7 +366,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={sized(src, 160)} alt={i.title} className="h-full w-full object-cover" />
                         )}
-                        {i.image?.uploaded && (
+                        {(i.snap || i.image?.uploaded) && (
                           <span className="absolute bottom-0.5 left-0.5 rounded bg-black/55 px-1 text-[9px] font-semibold text-white">
                             tuya
                           </span>
@@ -384,14 +375,14 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                     );
                   })}
                 </div>
-                {isOwner && ideas.length < MAX_IDEAS && (
+                {isOwner && snapCount < MAX_SNAPS && (
                   <button
                     type="button"
                     onClick={addPhoto}
                     disabled={!!status}
                     className="mt-2 h-10 w-full rounded-[12px] border-2 border-dashed border-line text-sm font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
                   >
-                    📷 Agregar una foto mía
+                    📷 Agregar fotos mías
                   </button>
                 )}
               </Group>

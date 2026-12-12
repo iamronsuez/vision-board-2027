@@ -56,9 +56,18 @@ export type Idea = {
   photo: IdeaPhoto;
   locked: boolean;
   changed: boolean;
+  /** Display-only: an owner photo (Snap) shown as a collage tile. Never stored. */
+  snap?: boolean;
 };
 
-export type Layout = { ideas: Idea[] };
+/** A photo of the owner's own (family, places, themselves) placed in the collage between the
+ * ideas. Not an idea: it doesn't count toward MAX_IDEAS and ops on ideas never touch it. */
+export type Snap = { snap_id: string; url: string; caption: string };
+
+/** Own photos per board, on top of the ideas. */
+export const MAX_SNAPS = 12;
+
+export type Layout = { ideas: Idea[]; snaps?: Snap[] };
 
 export type VersionOp =
   | "create"
@@ -72,7 +81,8 @@ export type VersionOp =
   | "nova"
   | "upload";
 
-export type IterateOp = VersionOp | "set_head";
+/** set_head and snap change the board without creating a version. */
+export type IterateOp = VersionOp | "set_head" | "snap";
 
 /** Idea seed produced by Nova (coach) or the manual form. */
 export type IdeaSeed = {
@@ -96,3 +106,35 @@ export type CoachReply = {
   ready: boolean;
   ideas: IdeaSeed[];
 };
+
+/** A Snap as a collage tile: no area/title, its caption in the handwritten line. */
+export function snapTile(s: Snap): Idea {
+  return {
+    idea_id: `snap:${s.snap_id}`,
+    area: "",
+    title: "",
+    affirmation: s.caption,
+    image: { url: s.url, prompt: "", style: [], uploaded: true },
+    photo: { url: null, query: "", page: 0, credit: null, credit_url: null, source: "upload" },
+    locked: true,
+    changed: false,
+    snap: true,
+  };
+}
+
+/** Ideas with the owner's photos spread evenly between them, for collages and print. */
+export function collageTiles(layout: Layout | null | undefined): Idea[] {
+  const ideas = Array.isArray(layout?.ideas) ? layout.ideas : [];
+  const snaps = Array.isArray(layout?.snaps) ? layout.snaps : [];
+  if (!snaps.length) return ideas;
+  const out: Idea[] = [];
+  const total = ideas.length + snaps.length;
+  let si = 0;
+  let ii = 0;
+  for (let k = 0; k < total; k++) {
+    // Place snap j at about (j + 0.5) / snaps.length of the way through.
+    const due = si < snaps.length && (ii >= ideas.length || (k + 0.5) / total >= (si + 0.5) / snaps.length);
+    out.push(due ? snapTile(snaps[si++]) : ideas[ii++]);
+  }
+  return out;
+}

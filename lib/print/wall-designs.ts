@@ -43,6 +43,7 @@ function page(o: PrintOptions, W: number, H: number, bg: Item[], ink: string): {
 }
 
 function tag(items: Item[], area: string, x: number, y: number, short: number) {
+  if (!area) return;
   items.push({ kind: "tag", text: area, x, y, h: clamp(short * 0.04, 2.6, 7), color: CORAL });
 }
 

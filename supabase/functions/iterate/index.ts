@@ -11,6 +11,7 @@ import {
   AREA_EN,
   AREAS,
   MAX_IDEAS,
+  MAX_SNAPS,
   composePrompt,
   MODIFIERS,
   type Idea,
@@ -36,6 +37,7 @@ const OPS: IterateOp[] = [
   "nova",
   "upload",
   "set_head",
+  "snap",
 ];
 
 type Body = {
@@ -245,8 +247,57 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         .eq("board_id", board.id)
         .maybeSingle();
       if (!v) throw new HttpError(404, "Versión no encontrada");
+      // Own photos belong to the board, not to a version: carry them to the version we move to.
+      if (board.head_version_id && board.head_version_id !== v.id) {
+        const { data: cur } = await admin.from("board_versions").select("layout").eq("id", board.head_version_id).maybeSingle();
+        const snaps = (cur?.layout as Layout | undefined)?.snaps ?? [];
+        const lay = v.layout as Layout;
+        if (JSON.stringify(lay.snaps ?? []) !== JSON.stringify(snaps)) {
+          lay.snaps = snaps;
+          await admin.from("board_versions").update({ layout: lay }).eq("id", v.id);
+        }
+      }
       await admin.from("boards").update({ head_version_id: v.id }).eq("id", board.id);
       return json({ version: v });
+    }
+
+    // ---- snap: add / caption / remove one of the owner's own photos, in place on the head
+    // version (no new version: they aren't ideas and don't use up the history).
+    if (op === "snap") {
+      if (!board.head_version_id) throw new HttpError(409, "El tablero aún no tiene versiones");
+      const { data: v } = await admin.from("board_versions").select("*").eq("id", board.head_version_id).single();
+      const row = v as VersionRow;
+      if (row.status === "pending" && Date.now() - Date.parse(row.created_at) < STALE_PENDING_MS)
+        throw new HttpError(409, "Espera a que termine la versión que se está generando");
+      const lay = row.layout;
+      const snaps = (lay.snaps ??= []);
+      const action = str(args.action, 10);
+      const id = str(args.snap_id, 64);
+      const caption = (str(args.caption, 80) ?? "").trim();
+      if (action === "add") {
+        const path = str(args.path, 200);
+        if (!path || !new RegExp(`^${user.id}/[A-Za-z0-9_-]{6,80}\\.(jpg|png|webp)$`).test(path))
+          throw new HttpError(400, "Sube la foto desde la app");
+        if (snaps.length >= MAX_SNAPS) throw new HttpError(400, `Máximo ${MAX_SNAPS} fotos tuyas por tablero`);
+        const url = publicStorageUrl("uploads", path);
+        const traits = await checkUpload(visionUrl(url));
+        if (!traits) throw new HttpError(422, "No pude ver la foto; prueba de nuevo o con otra (JPG o PNG)");
+        if (!traits.appropriate) throw new HttpError(422, "Esa foto no se puede mostrar en el muro de la sala");
+        snaps.push({ snap_id: crypto.randomUUID(), url, caption });
+      } else if (action === "caption" || action === "remove") {
+        const at = snaps.findIndex((x) => x.snap_id === id);
+        if (at === -1) throw new HttpError(404, "Esa foto ya no está");
+        if (action === "remove") snaps.splice(at, 1);
+        else snaps[at].caption = caption;
+      } else throw new HttpError(400, "args.action debe ser add, caption o remove");
+      const { data: updated, error } = await admin
+        .from("board_versions")
+        .update({ layout: lay })
+        .eq("id", row.id)
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      return json({ version: updated });
     }
 
     // ---- 1. version cap

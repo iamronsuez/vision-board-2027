@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { ideasOf, type BoardRow, type VersionRow } from "./data";
+import { ideasOf, tilesOf, type BoardRow, type VersionRow } from "./data";
 import { VersionThumb } from "./mini-mosaic";
 import { COLLAGE_MODES, Collage, type CollageMode } from "./collage/collages";
 import { ratioProbeSrc } from "@/components/ui/v-image";
@@ -29,6 +29,7 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
   const [viewId, setViewId] = useState<string | null>(null); // null = follow head (live)
   const shown = (viewId && history.find((v) => v.id === viewId)) || head;
   const ideas = ideasOf(shown);
+  const tiles = useMemo(() => tilesOf(shown), [shown]);
   const [url, setUrl] = useState<string | null>(null);
 
   // Collage proposal, remembered on this screen.
@@ -46,7 +47,7 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
   const [ratioBySrc, setRatioBySrc] = useState<Record<string, number>>({});
   const requested = useRef(new Set<string>());
   useEffect(() => {
-    for (const idea of ideas) {
+    for (const idea of tiles) {
       const src = ideaSrc(idea);
       if (!src || requested.current.has(src)) continue;
       requested.current.add(src);
@@ -57,8 +58,8 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
       };
       im.src = ratioProbeSrc(src);
     }
-  }, [ideas]);
-  const ratios = ideas.map((idea) => {
+  }, [tiles]);
+  const ratios = tiles.map((idea) => {
     const src = ideaSrc(idea);
     return (src && ratioBySrc[src]) || DEFAULT_RATIO;
   });
@@ -205,7 +206,7 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
                 <Collage
                   key={mode}
                   mode={mode}
-                  ideas={ideas}
+                  ideas={tiles}
                   ratios={ratios}
                   box={box}
                   pending={shown?.status === "pending"}

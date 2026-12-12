@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AREAS, MAX_IDEAS, MODIFIERS, type IterateOp } from "@/lib/board";
+import { AREAS, MAX_IDEAS, MODIFIERS, type IterateOp, type Layout } from "@/lib/board";
 import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/functions";
 import { ideasOf, useBoard } from "./use-board";
 import { IdeaCard, PhotoCredit, type IdeaAction } from "./IdeaCard";
 import { VersionTimeline } from "./VersionTimeline";
 import { pickImage, uploadPhoto } from "@/lib/upload";
 import { CompareView } from "./CompareView";
+import { SnapsSection } from "./SnapsSection";
 import { Chip } from "@/components/nova/NovaChat";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 
@@ -45,6 +46,7 @@ export function BoardView({ boardId }: { boardId: string }) {
     [viewId, versions, head],
   );
   const ideas = ideasOf(shown);
+  const snaps = (shown?.layout as unknown as Layout | null)?.snaps ?? [];
   const isBranching = !!shown && !!head && shown.id !== head.id;
   const novaTurns = versions.filter((v) => v.op === "nova").length;
   const pendingRemote = shown?.status === "pending" && busyIdeas.size === 0;
@@ -355,10 +357,10 @@ export function BoardView({ boardId }: { boardId: string }) {
                           type="button"
                           onClick={() => uploadAndRun([])}
                           disabled={busy || uploading}
-                          title="Sube una foto tuya: Nova la mira y le escribe título y frase"
+                          title="Sube una foto y Nova la convierte en una idea, con título y frase"
                           className="block h-16 flex-1 rounded-card border-2 border-dashed border-line font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
                         >
-                          {uploading ? "Subiendo…" : busy && !adding ? "Nova mira tu foto…" : "📷 Subir mi foto"}
+                          {uploading ? "Subiendo…" : busy && !adding ? "Nova mira tu foto…" : "📷 Idea desde una foto"}
                         </button>
                       </div>
                     )}
@@ -386,6 +388,16 @@ export function BoardView({ boardId }: { boardId: string }) {
                   · <span className="inline-block h-2 w-2 rounded-full bg-accent align-middle" /> anillo coral: cambió en esta versión
                 </span>
               </p>
+            )}
+
+            {ideas.length > 0 && (
+              <SnapsSection
+                boardId={board.id}
+                snaps={snaps}
+                owner={isOwner}
+                editable={!isBranching && shown?.status !== "pending" && !busy}
+                onVersion={applyVersion}
+              />
             )}
 
             {/* Historial (collapsed by default) */}

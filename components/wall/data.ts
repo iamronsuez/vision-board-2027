@@ -1,5 +1,5 @@
 // Data helpers for the live wall (spec §8 /wall).
-import type { Idea, Layout } from "@/lib/board";
+import { collageTiles, type Idea, type Layout } from "@/lib/board";
 import type { Database } from "@/types/database";
 
 export type BoardRow = Pick<
@@ -13,6 +13,11 @@ export type VersionRow = Pick<
 
 export const BOARD_COLUMNS = "id, user_id, display_name, head_version_id, created_at";
 export const VERSION_COLUMNS = "id, board_id, parent_id, n, op, label, layout, status, created_at";
+
+/** Ideas + the owner's own photos, as collage tiles. */
+export function tilesOf(v: VersionRow | undefined | null): Idea[] {
+  return collageTiles(v?.layout as Layout | null | undefined);
+}
 
 export function ideasOf(v: VersionRow | undefined | null): Idea[] {
   const layout = v?.layout as Layout | null | undefined;
