@@ -85,7 +85,7 @@ export function RemixButton({
             e.preventDefault();
             create();
           }}
-          className={`absolute right-0 top-[calc(100%+8px)] z-50 w-[300px] rounded-[18px] border border-line bg-bg p-4 text-left shadow-[0_12px_40px_rgba(0,0,0,.18)] ${up ? "max-[859px]:bottom-[calc(100%+8px)] max-[859px]:top-auto" : ""}`}
+          className={`absolute right-0 top-[calc(100%+8px)] z-50 w-[300px] rounded-[18px] border border-line bg-bg p-4 text-left shadow-[0_12px_40px_rgba(0,0,0,.18)] ${up ? "max-[859px]:fixed max-[859px]:inset-x-3 max-[859px]:bottom-[96px] max-[859px]:top-auto max-[859px]:w-auto" : "max-sm:left-0 max-sm:right-auto"}`}
         >
           <p className="text-[15px] font-semibold leading-snug">
             {own ? "Un tablero nuevo a partir de este" : `Tu tablero a partir del de ${sourceName}`}

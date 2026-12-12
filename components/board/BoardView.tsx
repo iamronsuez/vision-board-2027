@@ -205,12 +205,12 @@ export function BoardView({ boardId }: { boardId: string }) {
             </Link>
           )}
           {!isOwner && <p className="text-sm font-medium text-ink-muted">Tablero de {board.display_name}</p>}
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+            <h1 className="min-w-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
               {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
             </h1>
             {ideas.length > 0 && (
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
                 <RemixButton
                   boardId={board.id}
                   sourceName={board.display_name}
@@ -569,7 +569,8 @@ export function BoardView({ boardId }: { boardId: string }) {
               className="sticky top-[70px] rounded-panel bg-surface-soft p-4 max-[859px]:fixed max-[859px]:inset-x-2 max-[859px]:bottom-2 max-[859px]:top-auto max-[859px]:z-40 max-[859px]:flex max-[859px]:items-center max-[859px]:gap-3 max-[859px]:p-3 max-[859px]:shadow-[0_8px_30px_rgba(0,0,0,.18)]"
             >
               <p className="mb-3 text-[15px] font-semibold leading-snug max-[859px]:mb-0 max-[859px]:flex-1 max-[859px]:text-sm">
-                ¿Te inspira? Úsalo de base para tu tablero, o cuéntale a Nova tus metas.
+                <span className="max-[859px]:hidden">¿Te inspira? Úsalo de base para tu tablero, o cuéntale a Nova tus metas.</span>
+                <span className="hidden max-[859px]:inline">¿Te inspira?</span>
               </p>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {ideas.length > 0 && (
