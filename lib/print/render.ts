@@ -61,9 +61,62 @@ export function drawSheet(ctx: CanvasRenderingContext2D, sheet: Sheet, k: number
 function drawItem(ctx: CanvasRenderingContext2D, it: Item, images: Images, fonts: Fonts, k: number) {
   switch (it.kind) {
     case "rect":
+      ctx.save();
+      if (it.shadow) {
+        // Shadow blur/offset are in device pixels, not affected by the mm transform.
+        ctx.shadowColor = "rgba(60,35,15,.32)";
+        ctx.shadowBlur = 2.4 * k;
+        ctx.shadowOffsetY = 1 * k;
+      }
       ctx.fillStyle = it.fill;
       ctx.fillRect(it.x, it.y, it.w, it.h);
+      ctx.restore();
       return;
+    case "cork": {
+      // Same cork as the wall's detail: warm radial gradient + fine dot grain.
+      const g = ctx.createRadialGradient(
+        it.x + it.w / 2, it.y + it.h * 0.4, 0,
+        it.x + it.w / 2, it.y + it.h * 0.4, Math.max(it.w, it.h) * 0.75,
+      );
+      g.addColorStop(0, "#D8B995");
+      g.addColorStop(0.7, "#C9A27E");
+      g.addColorStop(1, "#BD946C");
+      ctx.fillStyle = g;
+      ctx.fillRect(it.x, it.y, it.w, it.h);
+      ctx.fillStyle = "rgba(0,0,0,.08)";
+      const step = 0.9;
+      for (let y = it.y + step / 2; y < it.y + it.h; y += step)
+        for (let x = it.x + step / 2; x < it.x + it.w; x += step) ctx.fillRect(x, y, 0.16, 0.16);
+      return;
+    }
+    case "group":
+      ctx.save();
+      ctx.translate(it.cx, it.cy);
+      ctx.rotate((it.angle * Math.PI) / 180);
+      for (const child of it.items) drawItem(ctx, child, images, fonts, k);
+      ctx.restore();
+      return;
+    case "tag": {
+      ctx.save();
+      ctx.scale(1 / k, 1 / k);
+      const h = it.h * k;
+      const size = h * 0.5;
+      ctx.font = `600 ${size}px ${fonts.sans}`;
+      ctx.letterSpacing = `${size * 0.08}px`;
+      const text = it.text.toUpperCase();
+      const w = ctx.measureText(text).width + h * 0.9;
+      ctx.fillStyle = "rgba(255,255,255,.92)";
+      ctx.beginPath();
+      ctx.roundRect(it.x * k, it.y * k, w, h, h / 2);
+      ctx.fill();
+      ctx.fillStyle = it.color;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillText(text, it.x * k + h * 0.45, it.y * k + h * 0.54);
+      ctx.letterSpacing = "0px";
+      ctx.restore();
+      return;
+    }
     case "photo": {
       ctx.fillStyle = it.fill;
       ctx.fillRect(it.x, it.y, it.w, it.h);

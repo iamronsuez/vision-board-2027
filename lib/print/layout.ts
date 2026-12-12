@@ -1,3 +1,5 @@
+import { galeria, mosaico, polaroids } from "./wall-designs";
+
 // Print studio layouts, all in millimetres. Pure functions: a Sheet is a list of drawing
 // items that lib/print/render.ts paints onto a canvas (preview, 300 ppp JPG and print).
 
@@ -21,7 +23,9 @@ export const FRAMES: Record<FrameId, { label: string; bg: string; ink: string; t
   coral: { label: "Coral", bg: "#E2765C", ink: "#FFFFFF", tag: "#FFF1EA", cut: "#F3B6A6" },
 };
 
-export type Template = "collage" | "recuadros";
+/** galeria/collage/mosaico = the wall's detail designs; relleno = fills the sheet edge to edge. */
+export type Template = "galeria" | "collage" | "mosaico" | "relleno" | "recuadros";
+export const WALL_TEMPLATES: Template[] = ["galeria", "collage", "mosaico"];
 
 export type PrintPhoto = {
   key: string;
@@ -49,7 +53,10 @@ export type PrintOptions = {
 
 type Box = { x: number; y: number; w: number; h: number };
 export type Item =
-  | ({ kind: "rect"; fill: string } & Box)
+  | ({ kind: "rect"; fill: string; shadow?: boolean } & Box)
+  | ({ kind: "cork"; fill: string } & Box)
+  | { kind: "tag"; text: string; x: number; y: number; h: number; color: string }
+  | { kind: "group"; cx: number; cy: number; angle: number; items: Item[] }
   | ({ kind: "photo"; src: string | null; key: string; fill: string } & Box)
   | ({ kind: "shade" } & Box)
   | ({ kind: "inset"; src: string; angle: number } & Box)
@@ -76,7 +83,18 @@ export function buildSheets(photos: PrintPhoto[], o: PrintOptions): Sheet[] {
   if (!photos.length) return [];
   const W = o.landscape ? o.paper.h : o.paper.w;
   const H = o.landscape ? o.paper.w : o.paper.h;
-  return o.template === "collage" ? [collage(photos, o, W, H)] : frames(photos, o, W, H);
+  switch (o.template) {
+    case "galeria":
+      return [galeria(photos, o, W, H)];
+    case "collage":
+      return [polaroids(photos, o, W, H)];
+    case "mosaico":
+      return [mosaico(photos, o, W, H)];
+    case "relleno":
+      return [collage(photos, o, W, H)];
+    default:
+      return frames(photos, o, W, H);
+  }
 }
 
 /** The idea's own photo, framed and tilted in the top-left corner of its image (as on the board). */

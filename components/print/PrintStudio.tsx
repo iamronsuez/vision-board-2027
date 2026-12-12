@@ -22,17 +22,26 @@ import {
   type PrintPhoto,
   type Sheet,
   type Template,
+  WALL_TEMPLATES,
 } from "@/lib/print/layout";
 import { drawSheet, loadFonts, loadImages, renderSheet, type Fonts, type Images } from "@/lib/print/render";
 
-const PREFS_KEY = "vb-print";
+const PREFS_KEY = "vb-print-2"; // v2: "collage" now means the wall's polaroid collage
+
+const DESIGNS: { id: Template; label: string; hint: string }[] = [
+  { id: "galeria", label: "Galería", hint: "Como en el muro: filas con cada foto entera y su frase debajo." },
+  { id: "collage", label: "Collage", hint: "Como en el muro: polaroids pegadas con cinta sobre corcho." },
+  { id: "mosaico", label: "Mosaico", hint: "Como en el muro: columnas tipo Pinterest." },
+  { id: "relleno", label: "Llenar hoja", hint: "Todas las ideas de borde a borde, ordenadas solas para llenar la hoja." },
+  { id: "recuadros", label: "Recuadros", hint: "Cada idea en su marco con la frase, listas para recortar." },
+];
 
 /** The photo set into an idea's generated image (as on the board card), if any. */
 const insetOf = (i: Idea) => (i.image?.url && i.photo?.url ? i.photo.url : null);
 type Prefs = Omit<PrintOptions, "paper" | "name" | "seed"> & { paperId: string };
 const DEFAULTS: Prefs = {
   paperId: "postal",
-  landscape: false,
+  landscape: true,
   template: "collage",
   perSheet: 1,
   frame: "blanco",
@@ -58,7 +67,12 @@ export function PrintStudio({ boardId }: { boardId: string }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null");
-      if (saved) setPrefs({ ...DEFAULTS, ...saved });
+      let next: Prefs = saved ? { ...DEFAULTS, ...saved } : DEFAULTS;
+      // Opened from the wall's detail: print the design that was on screen there.
+      const diseno = new URLSearchParams(location.search).get("diseno");
+      if (diseno === "foco") next = { ...next, template: "recuadros", perSheet: 1 };
+      else if (WALL_TEMPLATES.includes(diseno as Template)) next = { ...next, template: diseno as Template, landscape: true };
+      setPrefs(next);
     } catch {
       /* private mode */
     }
@@ -262,23 +276,14 @@ export function PrintStudio({ boardId }: { boardId: string }) {
 
               <Group label="Diseño">
                 <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      ["collage", "Collage"],
-                      ["recuadros", "Recuadros"],
-                    ] as [Template, string][]
-                  ).map(([id, label]) => (
-                    <Chip key={id} on={prefs.template === id} onClick={() => set({ template: id })}>
-                      {label}
+                  {DESIGNS.map((d) => (
+                    <Chip key={d.id} on={prefs.template === d.id} onClick={() => set({ template: d.id })}>
+                      {d.label}
                     </Chip>
                   ))}
                 </div>
-                <p className="mt-1.5 text-xs text-ink-muted">
-                  {prefs.template === "collage"
-                    ? "Todas tus ideas en una hoja, ordenadas solas para llenarla."
-                    : "Cada idea en su marco con la frase, listas para recortar."}
-                </p>
-                {prefs.template === "collage" ? (
+                <p className="mt-1.5 text-xs text-ink-muted">{DESIGNS.find((d) => d.id === prefs.template)?.hint}</p>
+                {prefs.template === "recuadros" ? null : prefs.template === "relleno" ? (
                   <button
                     type="button"
                     onClick={() => setSeed((s) => s + 1)}
@@ -286,7 +291,8 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                   >
                     ⟳ Reorganizar
                   </button>
-                ) : (
+                ) : null}
+                {prefs.template === "recuadros" && (
                   <div className="mt-2 flex items-center gap-1.5">
                     <span className="mr-1 text-xs text-ink-muted">Por hoja</span>
                     {([1, 2, 4] as const).map((n) => (
@@ -335,9 +341,9 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                       Fotos insertadas
                     </Toggle>
                   )}
-                  {prefs.template === "collage" && (
+                  {prefs.template !== "recuadros" && (
                     <Toggle on={prefs.header} onChange={(v) => set({ header: v })}>
-                      Título «Mi 2027»
+                      Título
                     </Toggle>
                   )}
                 </div>

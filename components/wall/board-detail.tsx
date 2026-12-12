@@ -135,9 +135,9 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
                 </button>
               )}
             </p>
-            <BoardLinks id={board.id} canEdit={canEdit} className="mt-3 flex sm:hidden" />
+            <BoardLinks id={board.id} canEdit={canEdit} mode={mode} className="mt-3 flex sm:hidden" />
           </div>
-          <BoardLinks id={board.id} canEdit={canEdit} className="hidden shrink-0 self-center sm:flex" />
+          <BoardLinks id={board.id} canEdit={canEdit} mode={mode} className="hidden shrink-0 self-center sm:flex" />
           {url && (
             <a href={url} target="_blank" rel="noreferrer" className="hidden shrink-0 items-center gap-3 text-right xl:flex">
               <span className="text-[13px] leading-4 text-[#6B5747]">
@@ -264,14 +264,14 @@ function NavButton({ side, onClick, label }: { side: "left" | "right"; onClick: 
 }
 
 /** Open the board itself or its print studio; both link back to the wall (?from=wall). */
-function BoardLinks({ id, canEdit, className }: { id: string; canEdit: boolean; className: string }) {
+function BoardLinks({ id, canEdit, mode, className }: { id: string; canEdit: boolean; mode: CollageMode; className: string }) {
   const pill = "inline-flex h-10 items-center justify-center rounded-full px-4 text-[14px] font-semibold";
   return (
     <div className={`gap-2 ${className}`}>
       <Link href={`/board/${id}?from=wall`} className={`${pill} bg-[#F4EFEA] text-[#2A1E16] hover:bg-[#EADFD6]`}>
         {canEdit ? "✎ Editar" : "Ver tablero"}
       </Link>
-      <Link href={`/board/${id}/imprimir?from=wall`} className={`${pill} bg-[#E2765C] text-[#FFFFFF] hover:bg-[#D2654B]`}>
+      <Link href={`/board/${id}/imprimir?from=wall&diseno=${mode}`} className={`${pill} bg-[#E2765C] text-[#FFFFFF] hover:bg-[#D2654B]`}>
         🖨 Imprimir
       </Link>
     </div>
