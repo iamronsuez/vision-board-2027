@@ -360,7 +360,7 @@ export function BoardView({ boardId }: { boardId: string }) {
                           title="Sube una foto y Nova la convierte en una idea, con título y frase"
                           className="block h-16 flex-1 rounded-card border-2 border-dashed border-line font-semibold text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50"
                         >
-                          {uploading ? "Subiendo…" : busy && !adding ? "Nova mira tu foto…" : "📷 Idea desde una foto"}
+                          {uploading ? "Subiendo…" : busy && !adding ? "Nova mira tu foto…" : "📷 Idea con foto"}
                         </button>
                       </div>
                     )}
