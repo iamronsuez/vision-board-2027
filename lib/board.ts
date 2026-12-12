@@ -58,6 +58,8 @@ export type Idea = {
   changed: boolean;
   /** Display-only: an owner photo (Snap) shown as a collage tile. Never stored. */
   snap?: boolean;
+  /** Display-only: marked achieved by a check-in. Never stored. */
+  done?: boolean;
 };
 
 /** A photo of the owner's own (family, places, themselves) placed in the collage between the
@@ -67,7 +69,22 @@ export type Snap = { snap_id: string; url: string; caption: string };
 /** Own photos per board, on top of the ideas. */
 export const MAX_SNAPS = 12;
 
-export type Layout = { ideas: Idea[]; snaps?: Snap[] };
+/** A progress note during the year ("Marzo: corrí mi primera 10K"), optionally about one
+ * idea, optionally marking it achieved, optionally with a photo. Board-level, like Snap. */
+export type Checkin = {
+  checkin_id: string;
+  /** "2027-03" */
+  month: string;
+  text: string;
+  photo: string | null;
+  idea_id: string | null;
+  done: boolean;
+  created_at: string;
+};
+
+export const MAX_CHECKINS = 60;
+
+export type Layout = { ideas: Idea[]; snaps?: Snap[]; checkins?: Checkin[] };
 
 export type VersionOp =
   | "create"
@@ -81,8 +98,8 @@ export type VersionOp =
   | "nova"
   | "upload";
 
-/** set_head and snap change the board without creating a version. */
-export type IterateOp = VersionOp | "set_head" | "snap";
+/** set_head, snap and checkin change the board without creating a version. */
+export type IterateOp = VersionOp | "set_head" | "snap" | "checkin";
 
 /** Idea seed produced by Nova (coach) or the manual form. */
 export type IdeaSeed = {
@@ -122,9 +139,18 @@ export function snapTile(s: Snap): Idea {
   };
 }
 
-/** Ideas with the owner's photos spread evenly between them, for collages and print. */
+/** Ideas on the board that a check-in marked as achieved. */
+export function achievedIds(checkins: Checkin[] | undefined, ideas: Idea[]): Set<string> {
+  const on = new Set(ideas.map((i) => i.idea_id));
+  return new Set((checkins ?? []).filter((c) => c.done && c.idea_id && on.has(c.idea_id)).map((c) => c.idea_id!));
+}
+
+/** Ideas (achieved ones flagged `done`) with the owner's photos spread evenly between them,
+ * for collages and print. */
 export function collageTiles(layout: Layout | null | undefined): Idea[] {
-  const ideas = Array.isArray(layout?.ideas) ? layout.ideas : [];
+  const raw = Array.isArray(layout?.ideas) ? layout.ideas : [];
+  const achieved = achievedIds(layout?.checkins, raw);
+  const ideas = achieved.size ? raw.map((i) => (achieved.has(i.idea_id) ? { ...i, done: true } : i)) : raw;
   const snaps = Array.isArray(layout?.snaps) ? layout.snaps : [];
   if (!snaps.length) return ideas;
   const out: Idea[] = [];

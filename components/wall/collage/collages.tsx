@@ -46,13 +46,15 @@ function Photo({ idea, i, w, h, pending, rounded = 4 }: { idea: Idea; i: number;
   );
 }
 
-function AreaTag({ area, className = "" }: { area: string; className?: string }) {
+function AreaTag({ area, done, className = "" }: { area: string; done?: boolean; className?: string }) {
   if (!area) return null;
   return (
     <span
-      className={`rounded-full bg-[rgba(255,255,255,.92)] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[.08em] text-[#B9543C] ${className}`}
+      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[.08em] ${
+        done ? "!bg-[#2F7D4F] text-[#FFFFFF]" : "bg-[rgba(255,255,255,.92)] text-[#B9543C]"
+      } ${className}`}
     >
-      {area}
+      {done ? `✓ ${area} · lograda` : area}
     </span>
   );
 }
@@ -89,7 +91,7 @@ function GalleryCollage({ ideas, ratios, box, pending }: Props) {
               <figure key={idea.idea_id ?? i} style={{ width: w }}>
                 <div className="relative">
                   <Photo idea={idea} i={i} w={w} h={h} pending={pending} />
-                  <AreaTag area={idea.area} className="absolute left-2.5 top-2.5" />
+                  <AreaTag area={idea.area} done={idea.done} className="absolute left-2.5 top-2.5" />
                   <CreditOverlay idea={idea} />
                 </div>
                 <figcaption className="pt-2" style={{ height: CAPTION }}>
@@ -156,7 +158,7 @@ function PolaroidCollage({ ideas, ratios, box, pending }: Props) {
                     {idea.affirmation || idea.title}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] font-semibold uppercase tracking-[.1em] text-[#B9543C]">
-                    {idea.area}
+                    {idea.done ? `✓ ${idea.area} · lograda` : idea.area}
                   </p>
                 </figcaption>
               </figure>
@@ -185,7 +187,7 @@ function MasonryCollage({ ideas, ratios, box, pending }: Props) {
               <VImage src={ideaSrc(idea)} alt={idea.title} sizes={cols === 1 ? "90vw" : `${Math.round(100 / cols)}vw`} eager />
               {pending && <div className="vb-shimmer absolute inset-0" />}
             </div>
-            <AreaTag area={idea.area} className="absolute left-2.5 top-2.5" />
+            <AreaTag area={idea.area} done={idea.done} className="absolute left-2.5 top-2.5" />
             <CreditOverlay idea={idea} />
           </div>
           <figcaption className="px-3.5 pb-3 pt-2.5">
@@ -233,7 +235,7 @@ function FocusCollage({ ideas, ratios, box, pending }: Props) {
           </div>
         </div>
         <div className="wall-fade-in shrink-0" key={`t${idx}`} style={{ width: narrow ? undefined : SIDE }}>
-          <AreaTag area={idea.area} className="!bg-[#F7EEE9]" />
+          <AreaTag area={idea.area} done={idea.done} className="!bg-[#F7EEE9]" />
           <p className="mt-3 text-[24px] font-semibold leading-8 text-[#221A14]">{idea.title}</p>
           <p className="mt-2 font-hand text-[40px] leading-[42px] text-[#4A3A2E]">{idea.affirmation}</p>
           <p className="mt-4 text-[13px] text-[#9C8B7E]">
