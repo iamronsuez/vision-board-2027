@@ -185,7 +185,7 @@ export function IdeaCard({
           alt={`Foto: ${photo.query}`}
           title={photo.credit ? `Foto: ${photo.credit}${photo.license ? ` · ${photo.license}` : ""}` : undefined}
           draggable={false}
-          className="absolute left-2.5 top-2.5 h-16 w-16 rounded-[10px] border-2 border-white object-cover shadow-[0_4px_12px_rgba(0,0,0,.3)] transition-opacity [@media(hover:hover)]:group-hover:opacity-0"
+          className="absolute left-2.5 top-2.5 h-16 w-16 rounded-[10px] border-2 border-white object-cover object-[50%_22%] shadow-[0_4px_12px_rgba(0,0,0,.3)] transition-opacity [@media(hover:hover)]:group-hover:opacity-0"
         />
       )}
 

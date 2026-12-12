@@ -13,7 +13,7 @@ import { Chip } from "@/components/nova/NovaChat";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 
 const MAX_NOVA = 300;
-const MAX_NOVA_TURNS = 12;
+const MAX_NOVA_TURNS = 40;
 /** Ops that call image/photo providers → "Generando…" on the touched ideas. */
 const SLOW_OPS: IterateOp[] = ["regenerate", "restyle", "swap_photo", "add_idea", "nova", "upload"];
 const QUICK_REPLIES = ["todo más cálido", "el viaje de noche", "acuarela", "agrega una idea de hogar"];

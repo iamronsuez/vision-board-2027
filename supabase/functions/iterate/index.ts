@@ -21,7 +21,7 @@ import {
 
 const MAX_VERSIONS = 100;
 const MAX_IDEAS = 8;
-const MAX_NOVA_TURNS = 12;
+const MAX_NOVA_TURNS = 40;
 const MAX_MESSAGE = 300;
 const OPS: IterateOp[] = [
   "create",

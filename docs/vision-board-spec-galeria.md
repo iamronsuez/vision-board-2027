@@ -152,7 +152,7 @@ if (res.stop_reason === "refusal" || !res.parsed_output) { /* respuesta amable g
 
 **System prompt (resumen):** "Eres Nova, una guía cálida y cercana que ayuda a personas en Santiago a imaginar sus ideas para 2027 y a iterar su vision board. Responde en español de Chile, tuteando, con entusiasmo y en máximo dos frases. Cambia solo lo que la persona pide y respeta las piezas fijadas. Los prompts de imagen van en inglés, visuales, sin texto, marcas ni personas reales. Si la meta es dañina o trata de otra persona sin su consentimiento, redirígela con cortesía."
 
-**Guardas:** mensajes ≤ 300 caracteres; máximo 12 turnos con Nova por tablero; si Claude falla o tarda más de 12 s, se muestran los chips y botones de siempre (plan B).
+**Guardas:** mensajes ≤ 300 caracteres; máximo 40 turnos con Nova por tablero; si Claude falla o tarda más de 12 s, se muestran los chips y botones de siempre (plan B).
 
 ## 8. Pantallas
 ### `/` Inicio

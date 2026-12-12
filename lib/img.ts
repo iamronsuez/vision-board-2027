@@ -10,6 +10,9 @@ export function sized(url: string | null | undefined, width: number): string | u
     if (u.pathname.includes(STORAGE_PUBLIC)) {
       u.pathname = u.pathname.replace(STORAGE_PUBLIC, STORAGE_RENDER);
       u.searchParams.set("width", String(width));
+      // Without resize=contain, a width-only render keeps the full height and cuts a
+      // centre strip (738×1600 at width=160 → 160×1600) instead of scaling the image.
+      u.searchParams.set("resize", "contain");
       u.searchParams.set("quality", "72");
       return u.toString();
     }

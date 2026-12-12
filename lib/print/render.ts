@@ -118,7 +118,10 @@ function drawItem(ctx: CanvasRenderingContext2D, it: Item, images: Images, fonts
   }
 }
 
-/** Cover-crop, centred horizontally and a little above centre (faces, horizons). */
+/**
+ * Cover-crop, centred horizontally. Vertically it leans up — a little for landscapes
+ * (horizons), a lot when a tall portrait is cut into a wide/square box (faces sit high).
+ */
 function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
   const r = w / h;
   const ir = img.naturalWidth / img.naturalHeight;
@@ -127,7 +130,7 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
   if (ir > r) sw = sh * r;
   else sh = sw / r;
   const sx = (img.naturalWidth - sw) / 2;
-  const sy = (img.naturalHeight - sh) * 0.42;
+  const sy = (img.naturalHeight - sh) * (ir < 0.8 && ir < r ? 0.22 : 0.42);
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
