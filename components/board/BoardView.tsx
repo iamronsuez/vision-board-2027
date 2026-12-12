@@ -209,12 +209,21 @@ export function BoardView({ boardId }: { boardId: string }) {
               {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
             </h1>
             {ideas.length > 0 && (
-              <Link
-                href={`/board/${board.id}/imprimir${fromWall ? "?from=wall" : ""}`}
-                className="shrink-0 rounded-pill bg-chip px-3.5 py-2 text-sm font-semibold hover:bg-accent-soft hover:text-accent"
-              >
-                🖨 Imprimir
-              </Link>
+              <div className="flex shrink-0 gap-2">
+                <Link
+                  href={`/board/${board.id}/imprimir/frases`}
+                  title="Imprime el 2027 y tus frases con letras recortadas de revista"
+                  className="rounded-pill bg-chip px-3.5 py-2 text-sm font-semibold hover:bg-accent-soft hover:text-accent"
+                >
+                  ✂️ Frases
+                </Link>
+                <Link
+                  href={`/board/${board.id}/imprimir${fromWall ? "?from=wall" : ""}`}
+                  className="rounded-pill bg-chip px-3.5 py-2 text-sm font-semibold hover:bg-accent-soft hover:text-accent"
+                >
+                  🖨 Imprimir
+                </Link>
+              </div>
             )}
           </div>
           {shown && (

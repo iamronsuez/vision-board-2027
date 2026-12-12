@@ -215,6 +215,9 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                 <Link href={`/board/${board.id}${fromWall ? "?from=wall" : ""}`} className="hover:text-ink">
                   {fromWall ? "Ver tablero" : "← Volver al tablero"}
                 </Link>
+                <Link href={`/board/${board.id}/imprimir/frases`} className="font-semibold text-accent hover:text-ink">
+                  ✂️ Frases recortadas
+                </Link>
               </div>
               <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
                 Imprimir · {board.display_name}
