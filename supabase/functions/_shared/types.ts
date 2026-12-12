@@ -12,6 +12,9 @@ export const AREAS = [
 ] as const;
 export type Area = (typeof AREAS)[number];
 
+/** Ideas per board (1 to MAX_IDEAS). */
+export const MAX_IDEAS = 12;
+
 /** Spanish chip label → English prompt suffix (whitelist). */
 export const MODIFIERS: Record<string, string> = {
   "más cálido": "warm golden tones",

@@ -4,7 +4,7 @@ import { betaZodOutputFormat } from "npm:@anthropic-ai/sdk@1.19.0/helpers/beta/z
 import { z } from "npm:zod@4";
 import { Output, streamText } from "npm:ai@7.1.4";
 import { createAnthropic } from "npm:@ai-sdk/anthropic@4.0.119";
-import type { Idea } from "./types.ts";
+import { MAX_IDEAS, type Idea } from "./types.ts";
 import type { Timing } from "./timing.ts";
 
 // Sonnet 5.5 with thinking off (`between_tools` is its lowest setting) and low effort:
@@ -203,7 +203,7 @@ export function novaPlan(
     "Ideas con locked=true están fijadas: no las toques en cambios generales. SÍ puedes cambiarlas si el mensaje nombra esa idea en concreto o está seleccionada (la persona la está pidiendo). Nunca las quites con remove_idea_ids.",
     "Si una idea tiene owner_in_image=true (o la vas a poner con use_owner_photo=true), la imagen se genera con la foto de la persona como referencia: en el prompt descríbela como 'the person from the reference photo' haciendo la escena (sin describir su cara).",
     "Si la persona pide aparecer ella misma en una idea con has_owner_photo=false, no cambies esa imagen y dile que primero toque 📷 Insertar mi foto en esa idea.",
-    "El tablero tiene entre 1 y 8 ideas en total. Para añadir ideas usa add_ideas; para quitarlas usa remove_idea_ids.",
+    `El tablero tiene entre 1 y ${MAX_IDEAS} ideas en total. Para añadir ideas usa add_ideas; para quitarlas usa remove_idea_ids.`,
     "Sé económico: incluye en changes solo las ideas que cambian, y si el pedido es de estilo (más cálido, de noche, acuarela…) usa style_add con prompt null.",
     `Mensaje de la persona: ${message}`,
   ].join("\n");
@@ -238,28 +238,14 @@ export type ImageTraits = z.infer<typeof ImageTraitsSchema>;
 
 /** Characteristics for the photo library, read from the image itself by Claude vision. */
 /**
- * Inline (base64) image block: we download it ourselves so a slow first render of a Storage
- * transform can't time out Anthropic's URL fetcher. Falls back to the URL source.
+ * Image block for Claude. Storage render URLs are swapped for the original object: a cold
+ * render timed out Anthropic's fetcher, and base64-encoding here cost the worker CPU.
  */
-async function imageSource(url: string) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-    const type = (res.headers.get("content-type") ?? "").split(";")[0];
-    if (res.ok && ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(type)) {
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.length < 4_500_000) {
-        let bin = "";
-        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-        return {
-          type: "image" as const,
-          source: { type: "base64" as const, media_type: type as "image/jpeg", data: btoa(bin) },
-        };
-      }
-    }
-  } catch {
-    /* fall through to the URL source */
-  }
-  return { type: "image" as const, source: { type: "url" as const, url } };
+function imageSource(url: string) {
+  const original = url.includes("/storage/v1/render/image/public/")
+    ? url.replace("/storage/v1/render/image/public/", "/storage/v1/object/public/").split("?")[0]
+    : url;
+  return { type: "image" as const, source: { type: "url" as const, url: original } };
 }
 
 export async function describeImage(url: string): Promise<ImageTraits | null> {
@@ -277,7 +263,7 @@ export async function describeImage(url: string): Promise<ImageTraits | null> {
           {
             role: "user",
             content: [
-              await imageSource(url),
+              imageSource(url),
               { type: "text", text: "Catalog this image for a searchable vision-board photo library." },
             ],
           },
@@ -321,7 +307,7 @@ export async function checkUpload(url: string): Promise<UploadCheck | null> {
           {
             role: "user",
             content: [
-              await imageSource(url),
+              imageSource(url),
               {
                 type: "text",
                 text: "Someone uploaded this personal photo to their own 2027 vision board, shown on a shared wall at an event. Describe it and say whether it is appropriate for that wall.",

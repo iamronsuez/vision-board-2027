@@ -4,6 +4,7 @@
 import { json, preflight } from "../_shared/cors.ts";
 import { adminClient } from "../_shared/supabase.ts";
 import { ingest, searchLibrary, type IngestItem } from "../_shared/library.ts";
+import { findPhoto, type FindPhotoOpts } from "../_shared/photos.ts";
 
 Deno.serve(async (req) => {
   const early = preflight(req);
@@ -38,7 +39,23 @@ Deno.serve(async (req) => {
       return json({ results });
     }
 
-    return json({ error: "action debe ser search o ingest" }, 400);
+    // Photo searches for iterate, run here so they don't spend the iterate worker's CPU.
+    if (body.action === "find_photos") {
+      const token = Deno.env.get("LIBRARY_ADMIN_TOKEN");
+      if (!token || req.headers.get("x-library-token") !== token) return json({ error: "No autorizado" }, 401);
+      const items = (Array.isArray(body.items) ? body.items : []).slice(0, 4) as FindPhotoOpts[];
+      const results = await Promise.all(
+        items.map((opts) =>
+          findPhoto(admin, opts).then(
+            (photo) => ({ photo }),
+            (e) => ({ error: e instanceof Error ? e.message : String(e) }),
+          ),
+        ),
+      );
+      return json({ results });
+    }
+
+    return json({ error: "action debe ser search, ingest o find_photos" }, 400);
   } catch (err) {
     console.error("library failed", err);
     return json({ error: err instanceof Error ? err.message : "Error inesperado" }, 500);

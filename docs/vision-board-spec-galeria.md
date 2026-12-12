@@ -28,7 +28,7 @@ El tablero es un **árbol de versiones**. Cada cambio, por pequeño que sea, cre
 - **Ver la evolución en vivo:** el muro muestra el `head` de cada tablero y anima cada nueva versión.
 
 ### Modelo de un tablero: varias ideas
-Un vision board reúne **varias ideas** (3 a 8), cada una de un área de vida: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas. Cada idea es una tarjeta del collage con:
+Un vision board reúne **varias ideas** (3 a 12), cada una de un área de vida: Salud, Viajes, Carrera, Amor y familia, Aprendizaje, Hogar, Creatividad, Finanzas. Cada idea es una tarjeta del collage con:
 - `idea_id` estable (el mismo en todas las versiones), `area`, `title` (la meta) y `affirmation` (en presente);
 - `image`: generada con FLUX `{url, prompt, style[]}`;
 - `photo`: de Unsplash (u Openverse) `{url, query, page, credit, credit_url, source, license?}`;

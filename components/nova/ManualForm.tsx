@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AREAS, type IdeaSeed } from "@/lib/board";
+import { AREAS, MAX_IDEAS, type IdeaSeed } from "@/lib/board";
 import { seedFromLine } from "./defaults";
 
 type Row = { area: string; text: string };
@@ -47,7 +47,7 @@ export function ManualForm({
         />
       </label>
 
-      <p className="text-sm text-ink-muted">Una idea por línea, de 3 a 8. Escríbela en presente.</p>
+      <p className="text-sm text-ink-muted">Una idea por línea, de 3 a {MAX_IDEAS}. Escríbela en presente.</p>
       {rows.map((r, i) => (
         <div key={i} className="flex gap-2">
           <select
@@ -68,7 +68,7 @@ export function ManualForm({
           />
         </div>
       ))}
-      {rows.length < 8 && (
+      {rows.length < MAX_IDEAS && (
         <button
           type="button"
           onClick={() => setRows((p) => [...p, { area: AREAS[p.length % AREAS.length], text: "" }])}

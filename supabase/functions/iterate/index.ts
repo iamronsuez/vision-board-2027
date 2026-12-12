@@ -3,13 +3,14 @@ import { json, preflight } from "../_shared/cors.ts";
 import { Timing } from "../_shared/timing.ts";
 import { adminClient, getUser, publicStorageUrl, type Admin } from "../_shared/supabase.ts";
 import { generateAndStore } from "../_shared/fal.ts";
-import { findPhoto } from "../_shared/photos.ts";
-import { background, ingest, visionUrl } from "../_shared/library.ts";
+import { findPhotoRemote } from "../_shared/photos.ts";
+import { background, catalogue, visionUrl } from "../_shared/library.ts";
 import { checkUpload, completeIdea, novaPlan, type OnReply } from "../_shared/nova.ts";
 import { sseResponse, wantsStream } from "../_shared/stream.ts";
 import {
   AREA_EN,
   AREAS,
+  MAX_IDEAS,
   composePrompt,
   MODIFIERS,
   type Idea,
@@ -20,7 +21,7 @@ import {
 } from "../_shared/types.ts";
 
 const MAX_VERSIONS = 100;
-const MAX_IDEAS = 8;
+const STALE_PENDING_MS = 3 * 60_000;
 const MAX_NOVA_TURNS = 40;
 const MAX_MESSAGE = 300;
 const OPS: IterateOp[] = [
@@ -120,6 +121,8 @@ class Work {
   deferredIdeas = new Set<string>();
   errors: string[] = [];
   onProgress?: () => void;
+  timing?: Timing;
+  private landed = 0;
   /** Photo URLs already on the board — the library never hands out the same one twice. */
   usedPhotos = new Set<string>();
   constructor(
@@ -145,12 +148,13 @@ class Work {
         (url) => {
           idea.image.url = url;
           delete idea.image.uploaded;
+          this.timing?.mark(`img${++this.landed}`);
           this.onProgress?.();
           // Catalogue our own generation in the library (kind "generated"), in the background —
           // never images made from someone's photo (their likeness stays on their board).
           if (!idea.image.ref)
             background(
-              ingest(this.admin, { kind: "generated", url, source: "flux", query: idea.image.prompt, area: idea.area }),
+              catalogue(this.admin, { kind: "generated", url, source: "flux", query: idea.image.prompt, area: idea.area }),
             );
         },
         (err) => {
@@ -162,7 +166,7 @@ class Work {
   }
 
   photo(idea: Idea, page: number) {
-    const job = findPhoto(this.admin, {
+    const job = findPhotoRemote(this.admin, {
       query: idea.photo.query,
       page,
       boardId: this.boardId,
@@ -267,7 +271,18 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         .maybeSingle();
       if (!data) throw new HttpError(404, "Versión de origen no encontrada");
       parent = data as VersionRow;
-      if (parent.status === "pending") throw new HttpError(409, "Esa versión aún se está generando");
+      if (parent.status === "pending") {
+        // A worker that dies mid-way never finishes its version; after 3 minutes, close it
+        // (with whatever images landed) so the board can keep iterating.
+        if (Date.now() - Date.parse(parent.created_at) < STALE_PENDING_MS)
+          throw new HttpError(409, "Esa versión aún se está generando");
+        await admin
+          .from("board_versions")
+          .update({ status: "error", error: "se interrumpió la generación" })
+          .eq("id", parent.id)
+          .eq("status", "pending");
+        parent.status = "error";
+      }
     }
 
     // ---- pin/unpin the current version in place: no new version, no history noise
@@ -315,7 +330,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       case "create": {
         createSeeds = parseSeeds(args.ideas);
         if (createSeeds.length < 1 || createSeeds.length > MAX_IDEAS)
-          throw new HttpError(400, "Necesitas entre 1 y 8 ideas");
+          throw new HttpError(400, `Necesitas entre 1 y ${MAX_IDEAS} ideas`);
         label = "Primer tablero";
         break;
       }
@@ -361,7 +376,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         break;
       }
       case "add_idea": {
-        if (layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, "Máximo 8 ideas por tablero");
+        if (layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, `Máximo ${MAX_IDEAS} ideas por tablero`);
         const area = str(args.area, 40);
         if (!area) throw new HttpError(400, "Falta el área");
         const title = str(args.title, 80);
@@ -394,7 +409,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
           throw new HttpError(400, "Sube la foto desde la app");
         const target = ideaIds.length ? (targets()[0] ?? null) : null;
         if (ideaIds.length && !target) throw new HttpError(400, "Esa idea está fijada");
-        if (!target && layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, "Máximo 8 ideas por tablero");
+        if (!target && layout.ideas.length >= MAX_IDEAS) throw new HttpError(400, `Máximo ${MAX_IDEAS} ideas por tablero`);
         const url = publicStorageUrl("uploads", path);
         timing.mark("pre_llm");
         const traits = await checkUpload(visionUrl(url));
@@ -489,6 +504,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
       // ---- 5. run only what the op touches, in parallel; never touch locked ideas
       // Photos are secondary: only `swap_photo` waits for them.
       const work = new Work(admin, board.id, version.n, op !== "swap_photo");
+      work.timing = timing;
       for (const i of layout.ideas) if (i.photo?.url) work.usedPhotos.add(i.photo.url);
       // Publish each image as it lands (Realtime → board + wall) instead of all at the end.
       let progress: Promise<unknown> = Promise.resolve();
@@ -685,6 +701,9 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
           }
         }
         if (changed) await admin.from("board_versions").update({ layout: cur }).eq("id", doneId);
+        const t = new Timing("iterate_late");
+        t.set("photos", late!.deferred.length);
+        t.log();
       })().catch((e) => console.error("photo patch failed", e));
       if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(patch);
     }

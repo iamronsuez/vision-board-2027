@@ -3,6 +3,7 @@
 // - ingest: copy the file when the license allows, describe it with Claude vision, embed it
 // Everything here is best-effort: failures never break a board.
 import type { Admin } from "./supabase.ts";
+import { limiter } from "./limit.ts";
 import { publicStorageUrl } from "./supabase.ts";
 import { describeImage } from "./nova.ts";
 import { AREA_EN, type IdeaPhoto } from "./types.ts";
@@ -17,10 +18,15 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 // deno-lint-ignore no-explicit-any
 let session: any = null;
 /** 384-dim normalized embedding (gte-small, runs inside the Edge runtime — no external API). */
-export async function embed(text: string): Promise<number[]> {
-  session ??= new Supabase.ai.Session("gte-small");
-  const out = await session.run(text.slice(0, 1000), { mean_pool: true, normalize: true });
-  return Array.from(out as ArrayLike<number>);
+const embedSlot = limiter(1);
+const ingestSlot = limiter(2);
+
+export function embed(text: string): Promise<number[]> {
+  return embedSlot(async () => {
+    session ??= new Supabase.ai.Session("gte-small");
+    const out = await session.run(text.slice(0, 1000), { mean_pool: true, normalize: true });
+    return Array.from(out as ArrayLike<number>);
+  });
 }
 
 /** Keep work alive after the response is sent (Edge runtime), or just let it run (local/tests). */
@@ -113,7 +119,31 @@ export function visionUrl(url: string): string {
 }
 
 /** Adds one image to the library (idempotent on URL). Returns the row status. */
-export async function ingest(admin: Admin, item: IngestItem): Promise<"ready" | "skipped" | "error" | "exists"> {
+/**
+ * Catalogue an image without spending the caller's CPU: each item goes to the `library`
+ * function as its own invocation (a worker has ~2 s of CPU; a 12-idea board cataloguing
+ * everything in-process hit "CPU Time exceeded"). Falls back to in-process if not set up.
+ */
+export async function catalogue(admin: Admin, item: IngestItem): Promise<unknown> {
+  const token = Deno.env.get("LIBRARY_ADMIN_TOKEN");
+  const base = Deno.env.get("SUPABASE_URL");
+  if (!token || !base) return ingest(admin, item);
+  const res = await fetch(`${base.replace(/\/$/, "")}/functions/v1/library`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-library-token": token },
+    body: JSON.stringify({ action: "ingest", items: [item] }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`library ingest ${res.status}`);
+  return res.json();
+}
+
+/** Catalogue jobs run in the background, two at a time (each holds an image + a Claude call). */
+export function ingest(admin: Admin, item: IngestItem): Promise<"ready" | "skipped" | "error" | "exists"> {
+  return ingestSlot(() => ingestNow(admin, item));
+}
+
+async function ingestNow(admin: Admin, item: IngestItem): Promise<"ready" | "skipped" | "error" | "exists"> {
   let url = item.url;
   let storagePath: string | null = null;
 

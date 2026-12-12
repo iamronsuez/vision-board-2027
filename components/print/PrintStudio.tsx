@@ -12,7 +12,7 @@ import { ideaSrc } from "@/components/wall/data";
 import { iterate } from "@/lib/functions";
 import { pickImage, uploadPhoto } from "@/lib/upload";
 import { sized } from "@/lib/img";
-import type { Idea } from "@/lib/board";
+import { MAX_IDEAS, type Idea } from "@/lib/board";
 import {
   buildSheets,
   FRAMES,
@@ -384,7 +384,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
                     );
                   })}
                 </div>
-                {isOwner && ideas.length < 8 && (
+                {isOwner && ideas.length < MAX_IDEAS && (
                   <button
                     type="button"
                     onClick={addPhoto}

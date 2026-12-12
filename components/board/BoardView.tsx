@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AREAS, MODIFIERS, type IterateOp } from "@/lib/board";
+import { AREAS, MAX_IDEAS, MODIFIERS, type IterateOp } from "@/lib/board";
 import { FunctionError, iterate, iterateStream, type BoardVersion } from "@/lib/functions";
 import { ideasOf, useBoard } from "./use-board";
 import { IdeaCard, PhotoCredit, type IdeaAction } from "./IdeaCard";
@@ -318,7 +318,7 @@ export function BoardView({ boardId }: { boardId: string }) {
                     canRemove={ideas.length > 1}
                   />
                 ))}
-                {isOwner && ideas.length < 8 && (
+                {isOwner && ideas.length < MAX_IDEAS && (
                   <div className="mb-2 break-inside-avoid md:mb-3">
                     {adding ? (
                       <div className="flex flex-col gap-2 rounded-card border-2 border-dashed border-line p-3">

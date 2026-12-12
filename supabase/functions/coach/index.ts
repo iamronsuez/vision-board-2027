@@ -7,7 +7,7 @@ import { json, preflight } from "../_shared/cors.ts";
 import { sseResponse, wantsStream, type Emit } from "../_shared/stream.ts";
 import { getUser } from "../_shared/supabase.ts";
 import { coachTurn, type ChatTurn, type OnReply } from "../_shared/nova.ts";
-import { AREA_EN, AREAS } from "../_shared/types.ts";
+import { AREA_EN, AREAS, MAX_IDEAS } from "../_shared/types.ts";
 import { Timing } from "../_shared/timing.ts";
 
 const MAX_MESSAGE = 300;
@@ -105,7 +105,7 @@ async function handle(req: Request, onReply?: OnReply, emit?: Emit): Promise<Res
       if (complete.length > sentIdeas) {
         sentIdeas = complete.length;
         if (sentIdeas === 1) timing.mark("first_idea");
-        emit?.({ type: "ideas", ideas: complete.slice(0, 8).map(clean) });
+        emit?.({ type: "ideas", ideas: complete.slice(0, MAX_IDEAS).map(clean) });
       }
     };
     const out = await coachTurn(
@@ -125,7 +125,7 @@ async function handle(req: Request, onReply?: OnReply, emit?: Emit): Promise<Res
       });
     }
 
-    const ideas = out.ideas.slice(0, 8).map(clean);
+    const ideas = out.ideas.slice(0, MAX_IDEAS).map(clean);
     return json({ reply: out.reply, ready: mustBeReady ? ideas.length > 0 : out.ready, ideas });
   } catch (err) {
     console.error("coach failed", err);

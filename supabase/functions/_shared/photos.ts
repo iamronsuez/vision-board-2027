@@ -6,7 +6,7 @@ import type { IdeaImage, IdeaPhoto } from "./types.ts";
 import { composePrompt } from "./types.ts";
 import { type Admin } from "./supabase.ts";
 import { generateAndStore } from "./fal.ts";
-import { background, ingest, photoFromLibrary } from "./library.ts";
+import { background, catalogue, photoFromLibrary } from "./library.ts";
 
 const TIMEOUT_MS = 8_000;
 const UTM = "utm_source=vision_board&utm_medium=referral";
@@ -182,7 +182,7 @@ export async function findPhoto(
     const found = await external(admin, provider, opts);
     if (found.url) {
       background(
-        ingest(admin, {
+        catalogue(admin, {
           kind: "photo",
           url: found.url,
           source: found.source as "pexels" | "unsplash" | "wikimedia" | "openverse",
@@ -245,4 +245,56 @@ async function external(
     source: "flux",
     license: null,
   };
+}
+
+
+export type FindPhotoOpts = Parameters<typeof findPhoto>[1];
+
+/**
+ * findPhoto in other workers. Each search embeds the query and parses provider JSON
+ * (~200 ms of CPU); twelve in the iterate worker exceeded its ~2 s CPU budget. Calls made in
+ * the same tick are sent to the `library` function in pairs (one invocation each).
+ * Without LIBRARY_ADMIN_TOKEN (local dev) it runs in-process.
+ */
+export function findPhotoRemote(admin: Admin, opts: FindPhotoOpts): Promise<IdeaPhoto> {
+  const token = Deno.env.get("LIBRARY_ADMIN_TOKEN");
+  const base = Deno.env.get("SUPABASE_URL");
+  if (!token || !base) return findPhoto(admin, opts);
+  return new Promise((resolve, reject) => {
+    pending.push({ opts, resolve, reject });
+    if (pending.length === 1) queueMicrotask(() => setTimeout(() => flush(base, token), 0));
+  });
+}
+
+type Pending = { opts: FindPhotoOpts; resolve: (p: IdeaPhoto) => void; reject: (e: unknown) => void };
+let pending: Pending[] = [];
+const BATCH = 2;
+
+function flush(base: string, token: string) {
+  const all = pending;
+  pending = [];
+  for (let i = 0; i < all.length; i += BATCH) send(base, token, all.slice(i, i + BATCH), true);
+}
+
+/** One library invocation; if a batch blows the CPU budget, retry its items one per call. */
+function send(base: string, token: string, batch: Pending[], retry: boolean) {
+  fetch(`${base.replace(/\/$/, "")}/functions/v1/library`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-library-token": token },
+    body: JSON.stringify({ action: "find_photos", items: batch.map((b) => b.opts) }),
+    signal: AbortSignal.timeout(30_000),
+  })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`library find_photos ${res.status}`);
+      const { results } = (await res.json()) as { results: ({ photo: IdeaPhoto } | { error: string })[] };
+      batch.forEach((b, k) => {
+        const r = results[k];
+        if (r && "photo" in r) b.resolve(r.photo);
+        else b.reject(new Error(r && "error" in r ? r.error : "sin resultado"));
+      });
+    })
+    .catch((e) => {
+      if (retry) batch.forEach((b) => send(base, token, [b], false));
+      else batch.forEach((b) => b.reject(e));
+    });
 }
