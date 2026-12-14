@@ -28,6 +28,7 @@ import { drawSheet, loadFonts, loadImages, renderSheet, type Fonts, type Images 
 const PREFS_KEY = "vb-print-2"; // v2: "collage" now means the wall's polaroid collage
 
 const DESIGNS: { id: Template; label: string; hint: string }[] = [
+  { id: "libre", label: "Mi diseño", hint: "Tu collage tal como lo armaste en el tablero, arrastrando las fotos." },
   { id: "galeria", label: "Galería", hint: "Como en el muro: filas con cada foto entera y su frase debajo." },
   { id: "collage", label: "Collage", hint: "Como en el muro: polaroids pegadas con cinta sobre corcho." },
   { id: "mosaico", label: "Mosaico", hint: "Como en el muro: columnas tipo Pinterest." },
@@ -55,6 +56,15 @@ export function PrintStudio({ boardId }: { boardId: string }) {
   const layout = head?.layout as unknown as Layout | null;
   const ideas = useMemo(() => collageTiles(layout), [layout]);
   const snapCount = layout?.snaps?.length ?? 0;
+  const hasDesign = !!layout?.design;
+  const designDefaulted = useRef(false);
+  useEffect(() => {
+    if (!hasDesign || designDefaulted.current) return;
+    designDefaulted.current = true;
+    if (new URLSearchParams(location.search).get("diseno")) return;
+    // Same orientation as the design (without saving it as a preference).
+    setPrefs((p) => ({ ...p, template: "libre", landscape: (layout?.design?.aspect ?? 1.5) >= 1 }));
+  }, [hasDesign, layout?.design?.aspect]);
 
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [seed, setSeed] = useState(0);
@@ -73,6 +83,7 @@ export function PrintStudio({ boardId }: { boardId: string }) {
       // Opened from the wall's detail: print the design that was on screen there.
       const diseno = new URLSearchParams(location.search).get("diseno");
       if (diseno === "foco") next = { ...next, template: "recuadros", perSheet: 1 };
+      else if (diseno === "diseno") next = { ...next, template: "libre" };
       else if (WALL_TEMPLATES.includes(diseno as Template)) next = { ...next, template: diseno as Template, landscape: true };
       setPrefs(next);
     } catch {
@@ -123,8 +134,8 @@ export function PrintStudio({ boardId }: { boardId: string }) {
     [ideas, excluded, images],
   );
   const sheets = useMemo(
-    () => buildSheets(photos, { ...prefs, paper, seed, name: board?.display_name ?? "" }),
-    [photos, prefs, paper, seed, board?.display_name],
+    () => buildSheets(photos, { ...prefs, paper, seed, name: board?.display_name ?? "", design: layout?.design ?? null }),
+    [photos, prefs, paper, seed, board?.display_name, layout?.design],
   );
   const W = prefs.landscape ? paper.h : paper.w;
   const H = prefs.landscape ? paper.w : paper.h;

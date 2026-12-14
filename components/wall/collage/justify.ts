@@ -17,7 +17,7 @@ export function justify(ratios: number[], W: number, H: number, o: JustifyOpts):
   const n = ratios.length;
   if (n === 0 || W <= 0) return [];
   let best: { score: number; rows: Row[] } | null = null;
-  // Cap the brute force; beyond 12 items fall back to splits of ~3 per row.
+  // Cap the brute force; beyond 12 items try rows of 3 to 7.
   const masks = n <= 12 ? 1 << (n - 1) : 0;
   const candidates: number[][][] = [];
   if (masks) {
@@ -30,9 +30,12 @@ export function justify(ratios: number[], W: number, H: number, o: JustifyOpts):
       candidates.push(groups);
     }
   } else {
-    const groups: number[][] = [];
-    for (let i = 0; i < n; i += 3) groups.push(Array.from({ length: Math.min(3, n - i) }, (_, k) => i + k));
-    candidates.push(groups);
+    // Many items: try a few fixed row lengths and keep the best.
+    for (let per = 3; per <= 7; per++) {
+      const groups: number[][] = [];
+      for (let i = 0; i < n; i += per) groups.push(Array.from({ length: Math.min(per, n - i) }, (_, k) => i + k));
+      candidates.push(groups);
+    }
   }
 
   for (const groups of candidates) {

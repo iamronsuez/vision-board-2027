@@ -2,13 +2,15 @@
 
 import { VImage } from "@/components/ui/v-image";
 import { useEffect, useState } from "react";
-import type { Idea } from "@/lib/board";
+import type { Design, Idea } from "@/lib/board";
+import { FreeCollage } from "@/components/collage/FreeCollage";
 import { PhotoCredit } from "@/components/board/IdeaCard";
 import { sized } from "@/lib/img";
 import { ideaSrc } from "../data";
 import { hashUnit, justify } from "./justify";
 
-export type CollageMode = "galeria" | "collage" | "mosaico" | "foco";
+export type CollageMode = "diseno" | "galeria" | "collage" | "mosaico" | "foco";
+export const DESIGN_MODE = { id: "diseno" as CollageMode, label: "Mi diseño", hint: "El collage tal como lo armó su dueño" };
 export const COLLAGE_MODES: { id: CollageMode; label: string; hint: string }[] = [
   { id: "galeria", label: "Galería", hint: "Filas justificadas, cada foto en su proporción" },
   { id: "collage", label: "Collage", hint: "Polaroids pegadas con cinta sobre corcho" },
@@ -26,7 +28,16 @@ type Props = {
   pending: boolean;
 };
 
-export function Collage({ mode, ...p }: Props & { mode: CollageMode }) {
+export function Collage({ mode, design, ...p }: Props & { mode: CollageMode; design?: Design | null }) {
+  if (mode === "diseno") {
+    const aspect = design?.aspect ?? 1.5;
+    const w = Math.floor(Math.min(p.box.w, (isNarrow(p.box) ? Infinity : p.box.h) * aspect));
+    return (
+      <div className="flex min-h-full items-center justify-center">
+        <FreeCollage tiles={p.ideas} ratios={p.ratios} design={design} width={w} pending={p.pending} />
+      </div>
+    );
+  }
   if (mode === "collage") return <PolaroidCollage {...p} />;
   if (mode === "mosaico") return <MasonryCollage {...p} />;
   if (mode === "foco") return <FocusCollage {...p} />;

@@ -17,6 +17,7 @@ import {
   type Idea,
   type IdeaSeed,
   type IterateOp,
+  type Design,
   type Layout,
   type VersionOp,
 } from "../_shared/types.ts";
@@ -38,6 +39,7 @@ const OPS: IterateOp[] = [
   "upload",
   "set_head",
   "snap",
+  "design",
 ];
 
 type Body = {
@@ -110,6 +112,35 @@ function parseSeeds(v: unknown): IdeaSeed[] {
       };
     })
     .filter((s): s is IdeaSeed => s !== null);
+}
+
+const BGS = ["corcho", "crema", "blanco", "pizarra"] as const;
+const num = (v: unknown, lo: number, hi: number, d: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+
+/** Validates a free-collage design; drops tiles that aren't on the board. */
+function parseDesign(v: unknown, lay: Layout): Design {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const ids = new Set([...lay.ideas.map((i) => i.idea_id), ...(lay.snaps ?? []).map((s) => `snap:${s.snap_id}`)]);
+  const items = (Array.isArray(o.items) ? o.items : [])
+    .slice(0, 60)
+    .map((x) => (x ?? {}) as Record<string, unknown>)
+    .filter((x) => typeof x.id === "string" && ids.has(x.id))
+    .map((x) => ({
+      id: x.id as string,
+      x: num(x.x, -0.3, 1.3, 0.5),
+      y: num(x.y, -0.3, 1.3, 0.5),
+      w: num(x.w, 0.03, 1.2, 0.25),
+      r: num(x.r, -180, 180, 0),
+      z: Math.round(num(x.z, 0, 10_000, 0)),
+    }));
+  return {
+    aspect: num(o.aspect, 0.5, 2.2, 1.5),
+    bg: (BGS as readonly unknown[]).includes(o.bg) ? (o.bg as Design["bg"]) : "corcho",
+    frame: o.frame === "foto" ? "foto" : "polaroid",
+    captions: o.captions !== false,
+    items,
+  };
 }
 
 /**
@@ -247,13 +278,16 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
         .eq("board_id", board.id)
         .maybeSingle();
       if (!v) throw new HttpError(404, "Versión no encontrada");
-      // Own photos belong to the board, not to a version: carry them to the version we move to.
+      // Own photos and the collage design belong to the board, not to a version: carry them to the version we move to.
       if (board.head_version_id && board.head_version_id !== v.id) {
         const { data: cur } = await admin.from("board_versions").select("layout").eq("id", board.head_version_id).maybeSingle();
-        const snaps = (cur?.layout as Layout | undefined)?.snaps ?? [];
+        const from = cur?.layout as Layout | undefined;
         const lay = v.layout as Layout;
-        if (JSON.stringify(lay.snaps ?? []) !== JSON.stringify(snaps)) {
+        const snaps = from?.snaps ?? [];
+        if (JSON.stringify([lay.snaps ?? [], lay.design ?? null]) !== JSON.stringify([snaps, from?.design ?? null])) {
           lay.snaps = snaps;
+          if (from?.design) lay.design = from.design;
+          else delete lay.design;
           await admin.from("board_versions").update({ layout: lay }).eq("id", v.id);
         }
       }
@@ -263,13 +297,24 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
 
     // ---- snap: add / caption / remove one of the owner's own photos, in place on the head
     // version (no new version: they aren't ideas and don't use up the history).
-    if (op === "snap") {
+    if (op === "snap" || op === "design") {
       if (!board.head_version_id) throw new HttpError(409, "El tablero aún no tiene versiones");
       const { data: v } = await admin.from("board_versions").select("*").eq("id", board.head_version_id).single();
       const row = v as VersionRow;
       if (row.status === "pending" && Date.now() - Date.parse(row.created_at) < STALE_PENDING_MS)
         throw new HttpError(409, "Espera a que termine la versión que se está generando");
       const lay = row.layout;
+      if (op === "design") {
+        lay.design = parseDesign(args.design, lay);
+        const { data: saved, error: err } = await admin
+          .from("board_versions")
+          .update({ layout: lay })
+          .eq("id", row.id)
+          .select("*")
+          .single();
+        if (err) throw new Error(err.message);
+        return json({ version: saved });
+      }
       const snaps = (lay.snaps ??= []);
       const action = str(args.action, 10);
       const id = str(args.snap_id, 64);
@@ -377,6 +422,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
     let createSeeds: IdeaSeed[] = [];
     let copyIdeas: Idea[] | null = null;
     let copySnaps: Layout["snaps"] = [];
+    let copyDesign: Design | null = null;
     const regen = new Set<Idea>();
     const research = new Set<Idea>();
     let upload: { url: string; target: Idea | null; seed: IdeaSeed | null } | null = null;
@@ -406,6 +452,15 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
             return idea;
           });
           if (!copyIdeas.length) throw new HttpError(400, "Ese tablero aún no tiene ideas");
+          if (srcLayout?.design) {
+            const idMap = new Map((srcLayout.ideas ?? []).map((i, k) => [i.idea_id, copyIdeas![k]?.idea_id]));
+            copyDesign = {
+              ...structuredClone(srcLayout.design),
+              items: srcLayout.design.items
+                .map((it) => ({ ...it, id: idMap.get(it.id) ?? (own ? it.id : "") }))
+                .filter((it) => it.id),
+            };
+          }
           if (own) copySnaps = structuredClone(srcLayout?.snaps ?? []);
           modifiers = [...(sv?.modifiers ?? [])];
           label = `Desde ${src.display_name}`.slice(0, 30);
@@ -604,6 +659,7 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
           if (copyIdeas) {
             layout.ideas = copyIdeas;
             if (copySnaps?.length) layout.snaps = copySnaps;
+            if (copyDesign) layout.design = copyDesign;
             for (const i of layout.ideas) if (i.photo?.url) work.usedPhotos.add(i.photo.url);
             for (const idea of layout.ideas) {
               if (regen.has(idea)) {

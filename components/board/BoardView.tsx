@@ -11,6 +11,7 @@ import { pickImage, uploadPhoto } from "@/lib/upload";
 import { CompareView } from "./CompareView";
 import { SnapsSection } from "./SnapsSection";
 import { RemixButton } from "./RemixButton";
+import { BoardCollage } from "./BoardCollage";
 import { Chip } from "@/components/nova/NovaChat";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 
@@ -38,6 +39,8 @@ export function BoardView({ boardId }: { boardId: string }) {
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [fromWall, setFromWall] = useState(false);
+  // The board is a collage; "Ideas" is the grid to iterate each idea.
+  const [view, setView] = useState<"collage" | "ideas">("collage");
   useEffect(() => setFromWall(new URLSearchParams(location.search).get("from") === "wall"), []);
   const [selStyles, setSelStyles] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -252,7 +255,30 @@ export function BoardView({ boardId }: { boardId: string }) {
         <div className="grid items-start gap-6 min-[860px]:grid-cols-[minmax(0,1fr)_320px]">
           {/* ===== Left: board ===== */}
           <div className="min-w-0">
-            {isOwner && sel.length > 0 ? (
+            {ideas.length > 0 && (
+              <div className="mb-3 flex items-center gap-1 rounded-pill bg-chip p-1 text-sm font-semibold sm:inline-flex">
+                {(
+                  [
+                    ["collage", "🖼 Collage"],
+                    ["ideas", isOwner ? "💡 Ideas · editar" : "💡 Ideas"],
+                  ] as const
+                ).map(([v, l]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => {
+                      setView(v);
+                      setSelected(new Set());
+                    }}
+                    className={`flex-1 rounded-pill px-4 py-1.5 sm:flex-none ${view === v ? "bg-bg shadow-sm" : "text-ink-muted hover:text-ink"}`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {view !== "ideas" ? null : isOwner && sel.length > 0 ? (
               <div className="sticky top-[62px] z-20 mb-3 rounded-[14px] bg-accent-soft px-3 py-2.5 text-sm">
                 <div className="flex flex-wrap items-center gap-2 max-[859px]:-mx-3 max-[859px]:flex-nowrap max-[859px]:overflow-x-auto max-[859px]:px-3 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
                   <b className="mr-1 text-accent">
@@ -304,7 +330,24 @@ export function BoardView({ boardId }: { boardId: string }) {
 
             {error && <p className="mb-3 rounded-[14px] bg-accent-soft px-3 py-2 text-sm text-ink">{error}</p>}
 
-            {ideas.length === 0 ? (
+            {ideas.length > 0 && view === "collage" ? (
+              <BoardCollage
+                boardId={board.id}
+                layout={shown?.layout as unknown as Layout | null}
+                owner={isOwner}
+                editable={!isBranching && shown?.status !== "pending" && !busy}
+                pending={shown?.status === "pending"}
+                lockedReason={
+                  isBranching
+                    ? "Estás viendo una versión anterior: vuelve a la actual para mover las fotos."
+                    : shown?.status === "pending" || busy
+                      ? "Espera a que terminen las imágenes para mover las fotos."
+                      : null
+                }
+                onVersion={applyVersion}
+                onError={(m) => setError(m)}
+              />
+            ) : ideas.length === 0 ? (
               <div className="columns-2 gap-2 md:columns-3 md:gap-3">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
                   <div

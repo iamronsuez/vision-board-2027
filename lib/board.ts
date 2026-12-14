@@ -67,7 +67,21 @@ export type Snap = { snap_id: string; url: string; caption: string };
 /** Own photos per board, on top of the ideas. */
 export const MAX_SNAPS = 12;
 
-export type Layout = { ideas: Idea[]; snaps?: Snap[] };
+/** Free collage ("Mi diseño"): where the owner put each tile. id = idea_id or "snap:<snap_id>";
+ * x, y = tile centre as a fraction of the canvas width/height; w = tile width as a fraction of
+ * the canvas width (height follows the image); r = degrees; z = stacking order. */
+export type DesignItem = { id: string; x: number; y: number; w: number; r: number; z: number };
+export type DesignBg = "corcho" | "crema" | "blanco" | "pizarra";
+export type Design = {
+  aspect: number; // canvas width / height
+  bg: DesignBg;
+  frame: "polaroid" | "foto";
+  captions: boolean;
+  /** Tiles without an entry are placed automatically. */
+  items: DesignItem[];
+};
+
+export type Layout = { ideas: Idea[]; snaps?: Snap[]; design?: Design };
 
 export type VersionOp =
   | "create"
@@ -81,8 +95,8 @@ export type VersionOp =
   | "nova"
   | "upload";
 
-/** set_head and snap change the board without creating a version. */
-export type IterateOp = VersionOp | "set_head" | "snap";
+/** set_head, snap and design change the board without creating a version. */
+export type IterateOp = VersionOp | "set_head" | "snap" | "design";
 
 /** Idea seed produced by Nova (coach) or the manual form. */
 export type IdeaSeed = {

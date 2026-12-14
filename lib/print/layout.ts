@@ -1,4 +1,5 @@
-import { galeria, mosaico, polaroids } from "./wall-designs";
+import { galeria, mosaico, polaroids, libre } from "./wall-designs";
+import type { Design } from "@/lib/board";
 
 // Print studio layouts, all in millimetres. Pure functions: a Sheet is a list of drawing
 // items that lib/print/render.ts paints onto a canvas (preview, 300 ppp JPG and print).
@@ -24,7 +25,7 @@ export const FRAMES: Record<FrameId, { label: string; bg: string; ink: string; t
 };
 
 /** galeria/collage/mosaico = the wall's detail designs; relleno = fills the sheet edge to edge. */
-export type Template = "galeria" | "collage" | "mosaico" | "relleno" | "recuadros";
+export type Template = "libre" | "galeria" | "collage" | "mosaico" | "relleno" | "recuadros";
 export const WALL_TEMPLATES: Template[] = ["galeria", "collage", "mosaico"];
 
 export type PrintPhoto = {
@@ -49,6 +50,8 @@ export type PrintOptions = {
   insets: boolean; // print each idea's photo inside its generated image
   seed: number; // collage arrangement; 0 = board order
   name: string;
+  /** The board's free collage (libre); null = automatic arrangement. */
+  design?: Design | null;
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -84,6 +87,8 @@ export function buildSheets(photos: PrintPhoto[], o: PrintOptions): Sheet[] {
   const W = o.landscape ? o.paper.h : o.paper.w;
   const H = o.landscape ? o.paper.w : o.paper.h;
   switch (o.template) {
+    case "libre":
+      return [libre(photos, o, W, H)];
     case "galeria":
       return [galeria(photos, o, W, H)];
     case "collage":

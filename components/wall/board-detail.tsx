@@ -5,7 +5,8 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { ideasOf, tilesOf, type BoardRow, type VersionRow } from "./data";
 import { VersionThumb } from "./mini-mosaic";
-import { COLLAGE_MODES, Collage, type CollageMode } from "./collage/collages";
+import { COLLAGE_MODES, Collage, DESIGN_MODE, type CollageMode } from "./collage/collages";
+import type { Layout } from "@/lib/board";
 import { ratioProbeSrc } from "@/components/ui/v-image";
 import { ideaSrc } from "./data";
 
@@ -40,8 +41,16 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
   }, []);
   const pickMode = (m: CollageMode) => {
     setMode(m);
-    localStorage.setItem(MODE_KEY, m);
+    if (m !== "diseno") localStorage.setItem(MODE_KEY, m);
   };
+  // A board its owner arranged by hand opens in "Mi diseño".
+  const design = (shown?.layout as unknown as Layout | null)?.design ?? null;
+  const hasDesign = !!design;
+  useEffect(() => {
+    if (hasDesign) setMode("diseno");
+    else setMode((m) => (m === "diseno" ? ((localStorage.getItem(MODE_KEY) as CollageMode | null) ?? "galeria") : m));
+  }, [board.id, hasDesign]);
+  const modes = hasDesign ? [DESIGN_MODE, ...COLLAGE_MODES] : COLLAGE_MODES;
 
   // Native aspect ratio of every photo (we lay out around it instead of cropping).
   const [ratioBySrc, setRatioBySrc] = useState<Record<string, number>>({});
@@ -165,7 +174,7 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
           <span className="mr-2 shrink-0 text-[12px] font-semibold uppercase tracking-[.08em] text-[#9C8B7E]">
             Collage
           </span>
-          {COLLAGE_MODES.map((m) => (
+          {modes.map((m) => (
             <button
               key={m.id}
               onClick={() => pickMode(m.id)}
@@ -178,7 +187,7 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
             </button>
           ))}
           <span className="ml-3 hidden truncate text-[13px] text-[#9C8B7E] lg:inline">
-            {COLLAGE_MODES.find((m) => m.id === mode)?.hint}
+            {modes.find((m) => m.id === mode)?.hint}
           </span>
         </nav>
 
@@ -208,6 +217,7 @@ export function BoardDetail({ board, canEdit = false, versions, onClose, onPrev,
                   mode={mode}
                   ideas={tiles}
                   ratios={ratios}
+                  design={design}
                   box={box}
                   pending={shown?.status === "pending"}
                 />

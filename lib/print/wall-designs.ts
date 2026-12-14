@@ -4,6 +4,7 @@
 // fed 0.1 mm units because it rounds to whole units.
 import { hashUnit, justify } from "@/components/wall/collage/justify";
 import { FRAMES, type Item, type PrintOptions, type PrintPhoto, type Sheet } from "./layout";
+import { DESIGN_BGS, resolveDesign, tileBox } from "@/lib/collage-design";
 
 const U = 10; // justify units per mm
 const CORK = "#C9A27E";
@@ -268,5 +269,94 @@ export function mosaico(photos: PrintPhoto[], o: PrintOptions, W: number, H: num
     inset(items, p, o, b);
     caption(items, p, o, x + cw * 0.05, b.y + ph, cw * 0.9, cap);
   });
+  return { w: W, h: H, items };
+}
+
+/* ── Mi diseño: the board's free collage, exactly where its owner put each photo ───── */
+export function libre(photos: PrintPhoto[], o: PrintOptions, W: number, H: number): Sheet {
+  const d = resolveDesign(
+    photos.map((p) => p.key),
+    photos.map((p) => p.ratio),
+    o.design,
+  );
+  const bg = DESIGN_BGS[d.bg];
+  const back: Item[] =
+    d.bg === "corcho" ? [{ kind: "cork", x: 0, y: 0, w: W, h: H, fill: CORK }] : [{ kind: "rect", x: 0, y: 0, w: W, h: H, fill: bg.color }];
+  const short = Math.min(W, H);
+  let items: Item[];
+  let area: Area;
+  if (o.header) ({ items, area } = page(o, W, H, back, bg.ink));
+  else {
+    items = back;
+    const m = short * 0.025;
+    area = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
+  }
+  // The design's canvas, as large as fits (same proportions as on screen).
+  const cw = Math.min(area.w, area.h * d.aspect);
+  const ch = cw / d.aspect;
+  const x0 = area.x + (area.w - cw) / 2;
+  const y0 = area.y + (area.h - ch) / 2;
+  const index = new Map(photos.map((p, i) => [p.key, i]));
+  for (const it of [...d.items].sort((a, b) => a.z - b.z)) {
+    const i = index.get(it.id);
+    if (i === undefined) continue;
+    const p = photos[i];
+    const tw = it.w * cw;
+    const b = tileBox(tw, p.ratio, d);
+    const polaroid = d.frame === "polaroid";
+    const left = -tw / 2;
+    const top = -b.h / 2;
+    const kids: Item[] = [];
+    if (polaroid) kids.push({ kind: "rect", x: left, y: top, w: tw, h: b.h, fill: "#FFFFFF", shadow: true });
+    else kids.push({ kind: "rect", x: left, y: top, w: tw, h: b.h, fill: PLACEHOLDER[i % PLACEHOLDER.length], shadow: true });
+    const photo = { x: left + b.pad, y: top + b.pad, w: b.imgW, h: b.imgH };
+    kids.push({ kind: "photo", ...photo, src: p.src, key: p.key, fill: PLACEHOLDER[i % PLACEHOLDER.length] });
+    inset(kids, p, o, photo);
+    const caption = p.affirmation || p.title;
+    if (d.captions && caption) {
+      if (polaroid)
+        kids.push({
+          kind: "text",
+          text: caption,
+          font: "hand",
+          size: b.lip * 0.36,
+          color: INK,
+          align: "center",
+          valign: "middle",
+          maxLines: 2,
+          x: left + b.pad * 1.5,
+          y: top + b.pad + b.imgH + b.lip * 0.06,
+          w: b.imgW - b.pad,
+          h: b.lip * 0.84,
+        });
+      else
+        kids.push({
+          kind: "text",
+          text: caption,
+          font: "hand",
+          size: tw * 0.065,
+          color: "#FFFFFF",
+          align: "center",
+          valign: "bottom",
+          maxLines: 1,
+          x: left + tw * 0.05,
+          y: top + b.h * 0.7,
+          w: tw * 0.9,
+          h: b.h * 0.26,
+        });
+    }
+    if (polaroid) {
+      const tapeW = tw * 0.34;
+      const tapeH = tw * 0.09;
+      kids.push({
+        kind: "group",
+        cx: 0,
+        cy: top + tapeH * 0.05,
+        angle: hashUnit(it.id, 3) * 8,
+        items: [{ kind: "rect", x: -tapeW / 2, y: -tapeH / 2, w: tapeW, h: tapeH, fill: i % 2 ? "rgba(226,118,92,.6)" : "rgba(246,226,170,.82)" }],
+      });
+    }
+    items.push({ kind: "group", cx: x0 + it.x * cw, cy: y0 + it.y * ch, angle: it.r, items: kids });
+  }
   return { w: W, h: H, items };
 }
