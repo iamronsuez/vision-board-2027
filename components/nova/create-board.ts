@@ -2,6 +2,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { ensureSession, iterate } from "@/lib/functions";
 import type { IdeaSeed } from "@/lib/board";
+import { LAST_BOARD_KEY } from "@/lib/auth";
 import type { Json } from "@/types/database";
 
 /**
@@ -29,7 +30,7 @@ export async function createBoard(input: {
     .single();
   if (error || !data) throw new Error(error?.message ?? "No se pudo crear el tablero");
   try {
-    localStorage.setItem("vb:lastBoard", data.id); // "Mi tablero" tab points here
+    localStorage.setItem(LAST_BOARD_KEY, data.id); // "Mi tablero" tab points here
   } catch {
     /* private mode */
   }
