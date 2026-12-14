@@ -196,7 +196,7 @@ export function BoardView({ boardId }: { boardId: string }) {
   return (
     <>
       <SiteHeader active={isOwner ? "me" : null} />
-      <div className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-3 md:px-6 max-[859px]:pb-[200px]">
+      <div className={`mx-auto w-full ${view === "collage" && ideas.length > 0 ? "max-w-[2400px]" : "max-w-[1180px]"} px-4 pb-16 pt-3 md:px-6 max-[859px]:pb-[200px]`}>
         {/* Title */}
         <div className="mb-3.5">
           {fromWall && (
@@ -252,32 +252,53 @@ export function BoardView({ boardId }: { boardId: string }) {
           )}
         </div>
 
+        {ideas.length > 0 && (
+          <div className="mb-3 flex items-center gap-1 rounded-pill bg-chip p-1 text-sm font-semibold sm:inline-flex">
+            {(
+              [
+                ["collage", "🖼 Collage"],
+                ["ideas", isOwner ? "💡 Ideas · editar" : "💡 Ideas"],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => {
+                  setView(v);
+                  setSelected(new Set());
+                }}
+                className={`flex-1 rounded-pill px-4 py-1.5 sm:flex-none ${view === v ? "bg-bg shadow-sm" : "text-ink-muted hover:text-ink"}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {ideas.length > 0 && view === "collage" && (
+          <div className="mb-6">
+            <BoardCollage
+              boardId={board.id}
+              layout={shown?.layout as unknown as Layout | null}
+              owner={isOwner}
+              editable={!isBranching && shown?.status !== "pending" && !busy}
+              pending={shown?.status === "pending"}
+              lockedReason={
+                isBranching
+                  ? "Estás viendo una versión anterior: vuelve a la actual para mover las fotos."
+                  : shown?.status === "pending" || busy
+                    ? "Espera a que terminen las imágenes para mover las fotos."
+                    : null
+              }
+              onVersion={applyVersion}
+              onError={(m) => setError(m)}
+            />
+          </div>
+        )}
+
         <div className="grid items-start gap-6 min-[860px]:grid-cols-[minmax(0,1fr)_320px]">
           {/* ===== Left: board ===== */}
           <div className="min-w-0">
-            {ideas.length > 0 && (
-              <div className="mb-3 flex items-center gap-1 rounded-pill bg-chip p-1 text-sm font-semibold sm:inline-flex">
-                {(
-                  [
-                    ["collage", "🖼 Collage"],
-                    ["ideas", isOwner ? "💡 Ideas · editar" : "💡 Ideas"],
-                  ] as const
-                ).map(([v, l]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => {
-                      setView(v);
-                      setSelected(new Set());
-                    }}
-                    className={`flex-1 rounded-pill px-4 py-1.5 sm:flex-none ${view === v ? "bg-bg shadow-sm" : "text-ink-muted hover:text-ink"}`}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-            )}
-
             {view !== "ideas" ? null : isOwner && sel.length > 0 ? (
               <div className="sticky top-[62px] z-20 mb-3 rounded-[14px] bg-accent-soft px-3 py-2.5 text-sm">
                 <div className="flex flex-wrap items-center gap-2 max-[859px]:-mx-3 max-[859px]:flex-nowrap max-[859px]:overflow-x-auto max-[859px]:px-3 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
@@ -330,24 +351,7 @@ export function BoardView({ boardId }: { boardId: string }) {
 
             {error && <p className="mb-3 rounded-[14px] bg-accent-soft px-3 py-2 text-sm text-ink">{error}</p>}
 
-            {ideas.length > 0 && view === "collage" ? (
-              <BoardCollage
-                boardId={board.id}
-                layout={shown?.layout as unknown as Layout | null}
-                owner={isOwner}
-                editable={!isBranching && shown?.status !== "pending" && !busy}
-                pending={shown?.status === "pending"}
-                lockedReason={
-                  isBranching
-                    ? "Estás viendo una versión anterior: vuelve a la actual para mover las fotos."
-                    : shown?.status === "pending" || busy
-                      ? "Espera a que terminen las imágenes para mover las fotos."
-                      : null
-                }
-                onVersion={applyVersion}
-                onError={(m) => setError(m)}
-              />
-            ) : ideas.length === 0 ? (
+            {ideas.length > 0 && view === "collage" ? null : ideas.length === 0 ? (
               <div className="columns-2 gap-2 md:columns-3 md:gap-3">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
                   <div

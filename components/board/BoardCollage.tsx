@@ -63,22 +63,53 @@ export function BoardCollage({
   }
   const setSetting = (p: Partial<Design>) => save({ ...settings, items: design?.items ?? [], ...p });
 
-  // Canvas width: the column, capped so tall formats still fit on screen.
+  // Size: as big as the window allows (width of the page, height of the viewport).
   const box = useRef<HTMLDivElement>(null);
   const [cw, setCw] = useState(0);
+  const [vp, setVp] = useState({ w: 1280, h: 800 });
+  const [full, setFull] = useState(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const ro = new ResizeObserver(([e]) => setCw(Math.floor(e.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
+  }, [full]);
+  useEffect(() => {
+    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
   }, []);
-  const width = Math.min(cw, Math.round(780 * settings.aspect));
+  // Full screen: fixed overlay (+ the browser's fullscreen where available); Esc leaves.
+  useEffect(() => {
+    if (!full) return;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
+    const onFs = () => !document.fullscreenElement && setFull(false);
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    };
+  }, [full]);
+  function enterFull() {
+    setFull(true);
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+  }
 
-  return (
-    <div className="mb-3">
+  const toolbarH = owner ? (vp.w < 860 ? 52 : 46) : 0;
+  const width = full
+    ? Math.floor(Math.min(vp.w - 24, (vp.h - toolbarH - 64) * settings.aspect))
+    : Math.floor(Math.min(cw, Math.max(260, vp.h - toolbarH - 150) * settings.aspect));
+
+  const toolbar = (
+    <div className="flex items-center gap-x-4 gap-y-2 overflow-x-auto pb-1 text-sm max-[859px]:-mx-4 max-[859px]:px-4 min-[860px]:flex-wrap [&>*]:shrink-0">
       {owner && (
-        <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <>
           <Row label="Fondo">
             {(Object.keys(DESIGN_BGS) as Design["bg"][]).map((b) => (
               <Chip key={b} disabled={!editable} on={settings.bg === b} onClick={() => setSetting({ bg: b })}>
@@ -107,28 +138,65 @@ export function BoardCollage({
           <Chip disabled={!editable || !design?.items.length} onClick={() => save({ ...settings, items: [] })}>
             ↺ Ordenar solo
           </Chip>
-        </div>
+        </>
       )}
-      <div ref={box} className="flex w-full justify-center">
-        {width > 0 && (
-          <FreeCollage
-            tiles={tiles}
-            ratios={ratios}
-            design={design}
-            width={width}
-            editable={owner && editable}
-            pending={pending}
-            onCommit={save}
-          />
-        )}
+      <span className="flex-1" />
+      {full ? (
+        <button type="button" onClick={() => setFull(false)} className="h-9 rounded-pill bg-ink px-4 text-sm font-semibold text-bg">
+          ✕ Salir
+        </button>
+      ) : (
+        <button type="button" onClick={enterFull} className="h-9 rounded-pill bg-chip px-4 text-sm font-semibold hover:bg-accent-soft hover:text-accent">
+          ⛶ Pantalla completa
+        </button>
+      )}
+    </div>
+  );
+
+  const canvasEl =
+    width > 0 ? (
+      <FreeCollage
+        tiles={tiles}
+        ratios={ratios}
+        design={design}
+        width={width}
+        editable={owner && editable}
+        pending={pending}
+        onCommit={save}
+      />
+    ) : null;
+
+  const hint = (
+    <p className="mt-2 min-h-5 text-center text-xs text-ink-muted">
+      {status ??
+        (owner
+          ? (lockedReason ??
+            "Arrastra las fotos para moverlas · ⤡ en la esquina para el tamaño · ⟳ arriba para girar. Así se ve en el muro y se imprime.")
+          : "")}
+    </p>
+  );
+
+  if (full)
+    return (
+      <div className="fixed inset-0 z-[70] flex flex-col bg-bg px-3 pt-3">
+        {toolbar}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
+          {canvasEl}
+          {vp.h > vp.w * 1.2 && settings.aspect > 1.1 && (
+            <p className="text-center text-sm text-ink-muted">📱↻ Gira el teléfono para verlo más grande{owner ? ", o elige formato Vertical" : ""}.</p>
+          )}
+        </div>
+        {hint}
       </div>
-      <p className="mt-2 min-h-5 text-center text-xs text-ink-muted">
-        {status ??
-          (owner
-            ? (lockedReason ??
-              "Arrastra las fotos para moverlas · ⤡ en la esquina para el tamaño · ⟳ arriba para girar. Así se ve en el muro y se imprime.")
-            : "")}
-      </p>
+    );
+
+  return (
+    <div>
+      <div className="mb-2.5">{toolbar}</div>
+      <div ref={box} className="flex w-full justify-center">
+        {canvasEl}
+      </div>
+      {hint}
     </div>
   );
 }
