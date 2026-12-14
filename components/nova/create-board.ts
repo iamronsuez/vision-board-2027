@@ -15,6 +15,8 @@ export async function createBoard(input: {
   ideas?: IdeaSeed[];
   /** "Usar de base": copy this board's current ideas and images instead of `ideas`. */
   fromBoardId?: string;
+  /** Event the board is made in (shared on its wall); without one the board is private. */
+  eventId?: string | null;
   transcript?: { role: "user" | "assistant"; content: string }[];
 }): Promise<{ boardId: string; done: Promise<unknown> }> {
   const userId = await ensureSession();
@@ -24,6 +26,7 @@ export async function createBoard(input: {
     .insert({
       user_id: userId,
       display_name: input.displayName.trim().slice(0, 40),
+      event_id: input.eventId ?? null,
       coach_transcript: (input.transcript ?? []) as unknown as NonNullable<Json>,
     })
     .select("id")

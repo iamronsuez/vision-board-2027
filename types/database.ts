@@ -102,6 +102,7 @@ export type Database = {
           coach_transcript: NonNullable<Json>
           created_at: string
           display_name: string
+          event_id: string | null
           head_version_id: string | null
           id: string
           title: string
@@ -112,6 +113,7 @@ export type Database = {
           coach_transcript?: NonNullable<Json>
           created_at?: string
           display_name: string
+          event_id?: string | null
           head_version_id?: string | null
           id?: string
           title?: string
@@ -121,12 +123,20 @@ export type Database = {
           coach_transcript?: NonNullable<Json>
           created_at?: string
           display_name?: string
+          event_id?: string | null
           head_version_id?: string | null
           id?: string
           title?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "boards_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "boards_head_fk"
             columns: ["head_version_id"]
@@ -135,6 +145,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      events: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          owner_id: string | null
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          owner_id?: string | null
+          slug: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          owner_id?: string | null
+          slug?: string
+        }
+        Relationships: []
       }
       photos: {
         Row: {

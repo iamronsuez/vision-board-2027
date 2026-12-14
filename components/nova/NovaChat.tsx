@@ -13,7 +13,8 @@ type Step = "areas" | "chat" | "review";
 
 const MAX_MSG = 300;
 
-export function NovaChat() {
+/** `eventId`: the board is made inside that event and shows on its wall. */
+export function NovaChat({ eventId = null }: { eventId?: string | null } = {}) {
   const router = useRouter();
   const [mode, setMode] = useState<"nova" | "manual">("nova");
   const [step, setStep] = useState<Step>("areas");
@@ -137,7 +138,7 @@ export function NovaChat() {
     setCreating(true);
     setError(null);
     try {
-      const { boardId } = await createBoard({ displayName, ideas: seeds, transcript: t });
+      const { boardId } = await createBoard({ displayName, ideas: seeds, transcript: t, eventId });
       router.push(`/board/${boardId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

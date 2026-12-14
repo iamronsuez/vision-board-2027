@@ -14,6 +14,7 @@ export function RemixButton({
   boardId,
   sourceName,
   own,
+  eventId = null,
   className = "",
   label,
   autoOpen = false,
@@ -22,6 +23,8 @@ export function RemixButton({
   boardId: string;
   sourceName: string;
   own: boolean;
+  /** The copy lands in the same event as the source (null: a private board). */
+  eventId?: string | null;
   className?: string;
   label?: string;
   /** Open on load when the URL has ?remix=1 (only one button per page should). */
@@ -60,7 +63,7 @@ export function RemixButton({
       /* private mode */
     }
     try {
-      const { boardId: id, done } = await createBoard({ displayName: n, fromBoardId: boardId });
+      const { boardId: id, done } = await createBoard({ displayName: n, fromBoardId: boardId, eventId });
       await done; // copying is quick (images are reused); the new board opens complete
       router.push(`/board/${id}`);
     } catch (e) {
