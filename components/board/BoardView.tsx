@@ -193,6 +193,84 @@ export function BoardView({ boardId }: { boardId: string }) {
   const credited = ideas.filter((i) => i.photo?.url && i.photo.credit);
   const novaDisabled = novaTurns >= MAX_NOVA_TURNS;
 
+  // Nova + styles: the side panel on the page, and the right panel of the full-screen editor.
+  const novaPanel = (
+    <>
+      <div className="max-[859px]:hidden">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted">
+          {sel.length
+            ? `Aplicar a las ${sel.length} ideas seleccionadas (respeta las fijadas)`
+            : "Aplicar a todo el tablero (respeta las fijadas)"}
+        </h3>
+        <div className="mb-5 flex flex-wrap gap-2">
+          {Object.keys(MODIFIERS).map((m) => (
+            <Chip key={m} disabled={busy} on={shown?.modifiers.includes(m)} onClick={() => run("restyle", sel, { modifier: m })}>
+              {cap(m)}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted max-[859px]:mb-1.5">
+        Pídele a Nova{sel.length ? " (sobre las seleccionadas)" : ""}
+      </h3>
+      {novaReply !== null ? (
+        <div
+          aria-live="polite"
+          className="mb-2 rounded-[22px] rounded-bl-[6px] border border-line bg-bg px-3.5 py-2.5 text-sm leading-5 max-[859px]:line-clamp-3"
+        >
+          {novaReply || "…"}
+        </div>
+      ) : (
+        <div className="mb-2 rounded-[22px] rounded-bl-[6px] border border-line bg-bg px-3.5 py-2.5 text-sm leading-5 max-[859px]:hidden">
+          ¡Listo! Aquí está tu tablero con {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}. Juega con cada
+          idea por separado o pídeme cambios para varias a la vez.
+        </div>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          askNova(novaInput);
+        }}
+      >
+        <input
+          value={novaInput}
+          maxLength={MAX_NOVA}
+          disabled={novaDisabled}
+          onChange={(e) => setNovaInput(e.target.value)}
+          placeholder={
+            novaDisabled
+              ? "Nova ya iteró mucho este tablero"
+              : sel.length
+                ? `Algo para ${sel.length} idea${sel.length > 1 ? "s" : ""}…`
+                : "Ej.: el viaje de noche"
+          }
+          className="h-11 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3.5 text-[15px] text-ink outline-none focus:border-accent"
+        />
+        <button
+          disabled={busy || !novaInput.trim()}
+          className="h-11 shrink-0 rounded-pill bg-accent px-4 font-semibold text-accent-on disabled:opacity-40"
+        >
+          {busy ? "…" : "Iterar"}
+        </button>
+      </form>
+      <p className="mt-2 text-xs leading-5 text-ink-muted max-[859px]:hidden">
+        Prueba: «el viaje y la carrera de noche», «todo más cálido», «agrega una idea de hogar», «quita
+        finanzas», «otra foto para carrera», «acuarela».
+      </p>
+      {/* Mobile quick replies */}
+      <div className="-mx-1 mt-2 hidden gap-1.5 overflow-x-auto px-1 pb-0.5 max-[859px]:flex [&>*]:shrink-0 [&>*]:whitespace-nowrap">
+        {QUICK_REPLIES.map((q) => (
+          <Chip key={q} disabled={busy || novaDisabled} onClick={() => askNova(q)}>
+            {q}
+          </Chip>
+        ))}
+      </div>
+    </>
+  );
+
+
   return (
     <>
       <SiteHeader active={isOwner ? "me" : null} />
@@ -292,6 +370,19 @@ export function BoardView({ boardId }: { boardId: string }) {
               }
               onVersion={applyVersion}
               onError={(m) => setError(m)}
+              onIdeaAction={(id, op) => run(op, [id])}
+              onSelectIdea={(id) => setSelected(new Set(id ? [id] : []))}
+              novaPanel={isOwner ? novaPanel : null}
+              photosPanel={
+                <SnapsSection
+                  compact
+                  boardId={board.id}
+                  snaps={snaps}
+                  owner={isOwner}
+                  editable={!isBranching && shown?.status !== "pending" && !busy}
+                  onVersion={applyVersion}
+                />
+              }
             />
           </div>
         )}
@@ -523,77 +614,7 @@ export function BoardView({ boardId }: { boardId: string }) {
               <aside
                 className="sticky top-[70px] rounded-panel bg-surface-soft p-4 max-[859px]:fixed max-[859px]:inset-x-2 max-[859px]:bottom-2 max-[859px]:top-auto max-[859px]:z-40 max-[859px]:p-3 max-[859px]:shadow-[0_8px_30px_rgba(0,0,0,.18)]"
               >
-                <div className="max-[859px]:hidden">
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted">
-                    {sel.length
-                      ? `Aplicar a las ${sel.length} ideas seleccionadas (respeta las fijadas)`
-                      : "Aplicar a todo el tablero (respeta las fijadas)"}
-                  </h3>
-                  <div className="mb-5 flex flex-wrap gap-2">
-                    {Object.keys(MODIFIERS).map((m) => (
-                      <Chip key={m} disabled={busy} on={shown?.modifiers.includes(m)} onClick={() => run("restyle", sel, { modifier: m })}>
-                        {cap(m)}
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.05em] text-ink-muted max-[859px]:mb-1.5">
-                  Pídele a Nova{sel.length ? " (sobre las seleccionadas)" : ""}
-                </h3>
-                {novaReply !== null ? (
-                  <div
-                    aria-live="polite"
-                    className="mb-2 rounded-[22px] rounded-bl-[6px] border border-line bg-bg px-3.5 py-2.5 text-sm leading-5 max-[859px]:line-clamp-3"
-                  >
-                    {novaReply || "…"}
-                  </div>
-                ) : (
-                  <div className="mb-2 rounded-[22px] rounded-bl-[6px] border border-line bg-bg px-3.5 py-2.5 text-sm leading-5 max-[859px]:hidden">
-                    ¡Listo! Aquí está tu tablero con {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}. Juega con cada
-                    idea por separado o pídeme cambios para varias a la vez.
-                  </div>
-                )}
-                <form
-                  className="flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    askNova(novaInput);
-                  }}
-                >
-                  <input
-                    value={novaInput}
-                    maxLength={MAX_NOVA}
-                    disabled={novaDisabled}
-                    onChange={(e) => setNovaInput(e.target.value)}
-                    placeholder={
-                      novaDisabled
-                        ? "Nova ya iteró mucho este tablero"
-                        : sel.length
-                          ? `Algo para ${sel.length} idea${sel.length > 1 ? "s" : ""}…`
-                          : "Ej.: el viaje de noche"
-                    }
-                    className="h-11 min-w-0 flex-1 rounded-[14px] border border-line bg-bg px-3.5 text-[15px] text-ink outline-none focus:border-accent"
-                  />
-                  <button
-                    disabled={busy || !novaInput.trim()}
-                    className="h-11 shrink-0 rounded-pill bg-accent px-4 font-semibold text-accent-on disabled:opacity-40"
-                  >
-                    {busy ? "…" : "Iterar"}
-                  </button>
-                </form>
-                <p className="mt-2 text-xs leading-5 text-ink-muted max-[859px]:hidden">
-                  Prueba: «el viaje y la carrera de noche», «todo más cálido», «agrega una idea de hogar», «quita
-                  finanzas», «otra foto para carrera», «acuarela».
-                </p>
-                {/* Mobile quick replies */}
-                <div className="-mx-1 mt-2 hidden gap-1.5 overflow-x-auto px-1 pb-0.5 max-[859px]:flex [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-                  {QUICK_REPLIES.map((q) => (
-                    <Chip key={q} disabled={busy || novaDisabled} onClick={() => askNova(q)}>
-                      {q}
-                    </Chip>
-                  ))}
-                </div>
+                {novaPanel}
               </aside>
             )
           ) : (

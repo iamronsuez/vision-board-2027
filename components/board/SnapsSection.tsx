@@ -13,13 +13,15 @@ type Props = {
   /** Editing is off while viewing an older version or while a version is generating. */
   editable: boolean;
   onVersion: (v: BoardVersion) => void;
+  /** Narrow side-panel variant (full-screen editor): 3 columns, no description. */
+  compact?: boolean;
 };
 
 /**
  * "Tus fotos": the owner's own photos (family, places, themselves). They go into the wall's
  * collage and the print between the ideas, without counting as ideas.
  */
-export function SnapsSection({ boardId, snaps, owner, editable, onVersion }: Props) {
+export function SnapsSection({ boardId, snaps, owner, editable, onVersion, compact }: Props) {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!owner && !snaps.length) return null;
@@ -51,17 +53,17 @@ export function SnapsSection({ boardId, snaps, owner, editable, onVersion }: Pro
   }
 
   return (
-    <section className="mt-6">
+    <section className={compact ? "mt-2" : "mt-6"}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[17px] font-semibold">
+        <h2 className={compact ? "text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted" : "text-[17px] font-semibold"}>
           Tus fotos <span className="text-sm font-normal text-ink-muted">· {snaps.length} de {MAX_SNAPS}</span>
         </h2>
-        {owner && (
+        {owner && !compact && (
           <p className="text-xs text-ink-muted">Van al collage del muro y a la impresión, entre tus ideas. No cuentan como ideas.</p>
         )}
       </div>
       {error && <p className="mb-2 rounded-[14px] bg-accent-soft px-3 py-2 text-sm">{error}</p>}
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:gap-3 min-[1180px]:grid-cols-6">
+      <div className={compact ? "grid grid-cols-3 gap-2" : "grid grid-cols-3 gap-2 sm:grid-cols-4 md:gap-3 min-[1180px]:grid-cols-6"}>
         {snaps.map((s) => (
           <figure key={s.snap_id} className="group relative">
             <div className="relative aspect-square overflow-hidden rounded-[12px] bg-chip">
@@ -89,7 +91,7 @@ export function SnapsSection({ boardId, snaps, owner, editable, onVersion }: Pro
                   const v = e.currentTarget.value.trim();
                   if (v !== s.caption) edit(s.snap_id, { action: "caption", caption: v }, "Guardando…");
                 }}
-                className="mt-1 w-full rounded-[8px] bg-transparent px-1 py-0.5 font-hand text-[19px] leading-6 text-ink outline-none placeholder:text-ink-muted/60 focus:bg-surface-soft"
+                className={`mt-1 w-full rounded-[8px] bg-transparent px-1 py-0.5 font-hand ${compact ? "text-[15px] leading-5" : "text-[19px] leading-6"} text-ink outline-none placeholder:text-ink-muted/60 focus:bg-surface-soft`}
               />
             ) : (
               s.caption && <figcaption className="mt-1 px-1 font-hand text-[19px] leading-6">{s.caption}</figcaption>
@@ -106,7 +108,7 @@ export function SnapsSection({ boardId, snaps, owner, editable, onVersion }: Pro
             {status ?? (
               <>
                 <span className="text-2xl">📷</span>
-                {snaps.length ? "Agregar más" : "Agregar fotos tuyas"}
+                {snaps.length ? "Agregar más" : compact ? "Agregar" : "Agregar fotos tuyas"}
               </>
             )}
           </button>

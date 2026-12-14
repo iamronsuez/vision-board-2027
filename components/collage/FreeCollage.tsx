@@ -67,6 +67,8 @@ export function FreeCollage({
   editable = false,
   pending = false,
   onCommit,
+  selected,
+  onSelect,
 }: {
   tiles: Idea[];
   ratios: number[];
@@ -75,6 +77,9 @@ export function FreeCollage({
   editable?: boolean;
   pending?: boolean;
   onCommit?: (d: Design) => void;
+  /** Controlled selection (the editor's layers panel); uncontrolled when omitted. */
+  selected?: string | null;
+  onSelect?: (id: string | null) => void;
 }) {
   const idsKey = tiles.map((t) => t.idea_id).join("|");
   const ratiosKey = ratios.map((r) => r.toFixed(3)).join("|");
@@ -97,7 +102,9 @@ export function FreeCollage({
   }, [designKey, idsKey]);
   const d = local ?? resolved;
   const H = width / d.aspect;
-  const [sel, setSel] = useState<string | null>(null);
+  const [ownSel, setOwnSel] = useState<string | null>(null);
+  const sel = onSelect ? (selected ?? null) : ownSel;
+  const setSel = (id: string | null) => (onSelect ? onSelect(id) : setOwnSel(id));
   const canvas = useRef<HTMLDivElement>(null);
   const byId = new Map(tiles.map((t, i) => [t.idea_id, i]));
 
