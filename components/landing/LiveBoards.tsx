@@ -1,6 +1,7 @@
 "use client";
-// Landing preview of the room's boards (Galería): latest heads as Pinterest-style
-// cards, updated live via Realtime. Self-contained so the wall can evolve freely.
+// Latest shared boards (Galería): heads as Pinterest-style cards, updated live via Realtime.
+// Only boards inside an event are shared; pass `eventId` to show a single event.
+// Self-contained so the wall can evolve freely.
 import { VImage } from "@/components/ui/v-image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -15,7 +16,6 @@ type VersionRow = Pick<
 >;
 type Card = { board: BoardRow; head: VersionRow };
 
-const LIMIT = 6;
 const HEIGHTS = ["h-[260px]", "h-[200px]", "h-[230px]", "h-[210px]", "h-[250px]", "h-[220px]"];
 
 function ideasOf(v: VersionRow | null | undefined): Idea[] {
@@ -30,24 +30,45 @@ function label(v: VersionRow): string {
   return l || "iteró su tablero";
 }
 
-export function LiveBoards() {
+export function LiveBoards({
+  eventId,
+  title = "Así se sueña 2027",
+  wallHref = null,
+  limit = 6,
+  columns = 2,
+  empty = "Todavía no hay tableros compartidos.",
+}: {
+  eventId?: string;
+  title?: string;
+  wallHref?: string | null;
+  limit?: number;
+  columns?: 2 | 3 | 4;
+  empty?: string;
+}) {
   const [cards, setCards] = useState<Card[] | null>(null);
-  const [counts, setCounts] = useState({ boards: 0, versions: 0 });
+  const [total, setTotal] = useState(0);
 
   useEffect(() => {
     const supabase = createClient();
     let alive = true;
 
     async function load() {
-      const [{ data: boards }, b, v] = await Promise.all([
-        supabase
-          .from("boards")
-          .select("id, display_name, head_version_id, created_at")
-          .not("head_version_id", "is", null)
-          .order("created_at", { ascending: false })
-          .limit(40),
-        supabase.from("boards").select("id", { count: "exact", head: true }),
-        supabase.from("board_versions").select("id", { count: "exact", head: true }),
+      // Shared = in an event (RLS also returns your own private boards, which don't belong here).
+      let list = supabase
+        .from("boards")
+        .select("id, display_name, head_version_id, created_at")
+        .not("head_version_id", "is", null);
+      let count = supabase.from("boards").select("id", { count: "exact", head: true });
+      if (eventId) {
+        list = list.eq("event_id", eventId);
+        count = count.eq("event_id", eventId);
+      } else {
+        list = list.not("event_id", "is", null);
+        count = count.not("event_id", "is", null);
+      }
+      const [{ data: boards }, b] = await Promise.all([
+        list.order("created_at", { ascending: false }).limit(Math.max(40, limit * 3)),
+        count,
       ]);
       const headIds = (boards ?? []).map((x) => x.head_version_id!).filter(Boolean);
       const { data: heads } = headIds.length
@@ -62,9 +83,9 @@ export function LiveBoards() {
         .map((board) => ({ board, head: byId.get(board.head_version_id!) }))
         .filter((c): c is Card => !!c.head && ideasOf(c.head).some((i) => i.image?.url || i.photo?.url))
         .sort((a, z) => (z.head.created_at > a.head.created_at ? 1 : -1))
-        .slice(0, LIMIT);
+        .slice(0, limit);
       setCards(next);
-      setCounts({ boards: b.count ?? 0, versions: v.count ?? 0 });
+      setTotal(b.count ?? 0);
     }
 
     load();
@@ -74,8 +95,12 @@ export function LiveBoards() {
       timer = setTimeout(load, 400);
     };
     const channel = supabase
-      .channel("landing-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "boards" }, refresh)
+      .channel(`live-boards:${eventId ?? "all"}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "boards", ...(eventId ? { filter: `event_id=eq.${eventId}` } : {}) },
+        refresh,
+      )
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "board_versions" }, refresh)
       .subscribe();
 
@@ -84,38 +109,42 @@ export function LiveBoards() {
       clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [eventId, limit]);
+
+  const cols = { 2: "columns-2", 3: "columns-2 md:columns-3", 4: "columns-2 md:columns-3 lg:columns-4" }[columns];
 
   return (
-    <section aria-label="Tableros de la sala" className="flex flex-col gap-3">
+    <section aria-label={title} className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.05em] text-ink-muted">Así sueña Santiago</h2>
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.05em] text-ink-muted">{title}</h2>
           <p className="mt-0.5 flex items-center gap-2 text-sm text-ink-muted">
             <span className="inline-flex items-center gap-1.5 rounded-pill bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
               En vivo
             </span>
-            {counts.boards} sueños · {counts.versions} iteraciones
+            {total} {total === 1 ? "tablero" : "tableros"}
           </p>
         </div>
-        <Link href="/wall" className="shrink-0 text-sm font-medium text-ink hover:text-accent">
-          Ver el muro →
-        </Link>
+        {wallHref && (
+          <Link href={wallHref} className="shrink-0 text-sm font-medium text-ink hover:text-accent">
+            Ver el muro →
+          </Link>
+        )}
       </div>
 
       {cards === null ? (
-        <div className="columns-2 gap-3">
+        <div className={`${cols} gap-3`}>
           {HEIGHTS.slice(0, 4).map((h, i) => (
             <div key={i} className={`mb-3 break-inside-avoid animate-pulse rounded-card bg-chip ${h}`} />
           ))}
         </div>
       ) : cards.length === 0 ? (
         <p className="rounded-card border-2 border-dashed border-line p-6 text-center text-sm text-ink-muted">
-          Todavía no hay tableros. Sé la primera persona en soñar 2027.
+          {empty}
         </p>
       ) : (
-        <ul className="columns-2 gap-3">
+        <ul className={`${cols} gap-3`}>
           {cards.map(({ board, head }, i) => {
             const ideas = ideasOf(head);
             const hero = ideas.find((x) => x.image?.url || x.photo?.url) ?? ideas[0];

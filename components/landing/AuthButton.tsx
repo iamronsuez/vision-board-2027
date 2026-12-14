@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export function AuthButton({ onUser }: { onUser?: (user: User | null) => void }) {
+export function AuthButton() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,8 +39,6 @@ export function AuthButton({ onUser }: { onUser?: (user: User | null) => void })
     }
     return () => sub.subscription.unsubscribe();
   }, []);
-
-  useEffect(() => onUser?.(user), [user, onUser]);
 
   if (!ready) return <span className="h-9 w-9 shrink-0" aria-hidden />;
 

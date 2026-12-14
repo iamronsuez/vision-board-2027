@@ -46,8 +46,10 @@ function fitGrid(n: number, w: number, h: number) {
   return best;
 }
 
-/** Live projector wall: every board's head, evolving in real time (spec §8 /wall). */
-export function WallScreen() {
+export type WallEvent = { id: string; slug: string; name: string };
+
+/** Live projector wall of one event: every board's head, evolving in real time (spec §8 /wall). */
+export function WallScreen({ event }: { event: WallEvent }) {
   const supabase = useMemo(() => createClient(), []);
   const [boards, setBoards] = useState<Map<string, BoardRow>>(new Map());
   const [versions, setVersions] = useState<Map<string, VersionRow>>(new Map());
@@ -92,11 +94,24 @@ export function WallScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [b, v, c] = await Promise.all([
-        supabase.from("boards").select(BOARD_COLUMNS).order("created_at", { ascending: false }).limit(200),
-        supabase.from("board_versions").select(VERSION_COLUMNS).order("created_at", { ascending: false }).limit(800),
-        supabase.from("board_versions").select("id", { count: "exact", head: true }),
-      ]);
+      const b = await supabase
+        .from("boards")
+        .select(BOARD_COLUMNS)
+        .eq("event_id", event.id)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      const ids = (b.data ?? []).map((row) => row.id);
+      const [v, c] = ids.length
+        ? await Promise.all([
+            supabase
+              .from("board_versions")
+              .select(VERSION_COLUMNS)
+              .in("board_id", ids)
+              .order("created_at", { ascending: false })
+              .limit(800),
+            supabase.from("board_versions").select("id", { count: "exact", head: true }).in("board_id", ids),
+          ])
+        : [{ data: [] as VersionRow[] }, { count: 0 }];
       if (cancelled) return;
       const bMap = new Map((b.data ?? []).map((row) => [row.id, row as BoardRow]));
       const vRows = (v.data ?? []) as VersionRow[];
@@ -121,37 +136,41 @@ export function WallScreen() {
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [supabase, event.id]);
 
   // Realtime: new/updated versions and head moves.
   useEffect(() => {
     const channel = supabase
-      .channel("wall")
+      .channel(`wall:${event.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "board_versions" }, (payload) => {
         if (payload.eventType === "DELETE") return;
         const row = payload.new as VersionRow;
-        setVersions((m) => new Map(m).set(row.id, row));
-        if (payload.eventType === "INSERT") {
+        const board = boardsRef.current.get(row.board_id);
+        // Versions arrive for every visible board; keep only this event's.
+        const accept = (b: BoardRow) => {
+          setVersions((m) => new Map(m).set(row.id, row));
+          if (payload.eventType !== "INSERT") return;
           setIterations((n) => n + 1);
           markFresh(row.board_id);
-          const board = boardsRef.current.get(row.board_id);
-          if (board) {
-            pushTicker(row, board.display_name);
-          } else {
-            supabase
-              .from("boards")
-              .select(BOARD_COLUMNS)
-              .eq("id", row.board_id)
-              .maybeSingle()
-              .then(({ data }) => {
-                if (!data) return;
-                setBoards((m) => new Map(m).set(data.id, data as BoardRow));
-                pushTicker(row, data.display_name);
-              });
-          }
+          pushTicker(row, b.display_name);
+        };
+        if (board) {
+          accept(board);
+        } else {
+          supabase
+            .from("boards")
+            .select(BOARD_COLUMNS)
+            .eq("id", row.board_id)
+            .eq("event_id", event.id)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (!data) return;
+              setBoards((m) => new Map(m).set(data.id, data as BoardRow));
+              accept(data as BoardRow);
+            });
         }
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "boards" }, (payload) => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "boards", filter: `event_id=eq.${event.id}` }, (payload) => {
         if (payload.eventType === "DELETE") {
           const id = (payload.old as { id?: string }).id;
           if (id) setBoards((m) => { const n = new Map(m); n.delete(id); return n; });
@@ -168,7 +187,7 @@ export function WallScreen() {
       supabase.removeChannel(channel);
       timerMap.forEach(clearTimeout);
     };
-  }, [supabase, markFresh, pushTicker]);
+  }, [supabase, markFresh, pushTicker, event.id]);
 
   const cards = useMemo(() => {
     return Array.from(boards.values())
@@ -252,7 +271,7 @@ export function WallScreen() {
       `}</style>
       <div className="grid min-h-0 flex-1 grid-cols-[1fr_300px] gap-10 px-10 pt-7">
         <section className="flex min-h-0 flex-col">
-          <h1 className="font-hand text-[64px] leading-[60px] text-[#2A1E16]">Santiago sueña 2027</h1>
+          <h1 className="line-clamp-2 font-hand text-[64px] leading-[60px] text-[#2A1E16]">{event.name}</h1>
           <div className="mb-6 mt-2 flex items-center gap-3 text-[16px] font-medium">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[13px] font-semibold ${
@@ -318,7 +337,7 @@ export function WallScreen() {
           )}
         </section>
         <div className="pt-6">
-          <QrPanel />
+          <QrPanel path={`/e/${event.slug}`} />
         </div>
       </div>
       <Ticker items={ticker} />

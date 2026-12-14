@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
-/** Fixed QR panel pointing at the app's home (NEXT_PUBLIC_SITE_URL or current origin). Light card pinned on the cork. */
-export function QrPanel() {
-  const [url, setUrl] = useState<string | null>(process.env.NEXT_PUBLIC_SITE_URL ?? null);
+/** Fixed QR panel pointing at the event's page (on NEXT_PUBLIC_SITE_URL or the current origin). Light card pinned on the cork. */
+export function QrPanel({ path = "" }: { path?: string }) {
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const [url, setUrl] = useState<string | null>(site ? `${site.replace(/\/$/, "")}${path}` : null);
   useEffect(() => {
-    if (!url) setUrl(window.location.origin);
-  }, [url]);
+    if (!url) setUrl(`${window.location.origin}${path}`);
+  }, [url, path]);
 
   return (
     <aside

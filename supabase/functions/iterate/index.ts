@@ -435,7 +435,9 @@ async function handle(req: Request, onReply?: OnReply): Promise<Response> {
           // reused as they are; someone else's own photos (uploads, "contigo") are not copied:
           // those ideas get a fresh image / photo instead.
           const { data: src } = await admin.from("boards").select("*").eq("id", fromId).maybeSingle();
-          if (!src?.head_version_id) throw new HttpError(404, "No encontramos el tablero de base");
+          // Same visibility as RLS: your own boards, or boards shared in an event.
+          if (!src?.head_version_id || (src.user_id !== user.id && !src.event_id))
+            throw new HttpError(404, "No encontramos el tablero de base");
           const { data: sv } = await admin.from("board_versions").select("layout, modifiers").eq("id", src.head_version_id).single();
           const srcLayout = sv?.layout as Layout | undefined;
           const own = src.user_id === user.id;

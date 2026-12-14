@@ -14,6 +14,8 @@ import { RemixButton } from "./RemixButton";
 import { BoardCollage } from "./BoardCollage";
 import { Chip } from "@/components/nova/NovaChat";
 import { SiteHeader } from "@/components/landing/SiteHeader";
+import { createClient } from "@/lib/supabase/client";
+import { createInEventPath, eventPath } from "@/lib/events";
 
 const MAX_NOVA = 300;
 const MAX_NOVA_TURNS = 40;
@@ -42,6 +44,18 @@ export function BoardView({ boardId }: { boardId: string }) {
   // The board is a collage; "Ideas" is the grid to iterate each idea.
   const [view, setView] = useState<"collage" | "ideas">("collage");
   useEffect(() => setFromWall(new URLSearchParams(location.search).get("from") === "wall"), []);
+  // The event this board is shared in (null: private board).
+  const [event, setEvent] = useState<{ slug: string; name: string } | null>(null);
+  const eventId = board?.event_id ?? null;
+  useEffect(() => {
+    if (!eventId) return setEvent(null);
+    createClient()
+      .from("events")
+      .select("slug, name")
+      .eq("id", eventId)
+      .maybeSingle()
+      .then(({ data }) => setEvent(data));
+  }, [eventId]);
   const [selStyles, setSelStyles] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -172,7 +186,8 @@ export function BoardView({ boardId }: { boardId: string }) {
         <SiteHeader active={null} />
         <div className="p-8 text-center">
           <p className="text-2xl font-semibold">No encontramos este tablero</p>
-          <Link href="/" className="mt-4 inline-flex h-11 items-center rounded-pill bg-accent px-5 font-semibold text-accent-on">
+          <p className="mt-2 text-ink-muted">Puede que sea privado: los tableros solo se comparten dentro de un evento.</p>
+          <Link href="/crear" className="mt-4 inline-flex h-11 items-center rounded-pill bg-accent px-5 font-semibold text-accent-on">
             Crear el mío
           </Link>
         </div>
@@ -282,7 +297,17 @@ export function BoardView({ boardId }: { boardId: string }) {
               ← Volver al muro
             </Link>
           )}
+          {!fromWall && event && (
+            <Link href={eventPath(event.slug)} className="text-sm font-medium text-ink-muted hover:text-ink">
+              ← {event.name}
+            </Link>
+          )}
           {!isOwner && <p className="text-sm font-medium text-ink-muted">Tablero de {board.display_name}</p>}
+          {isOwner && !event && !board.event_id && (
+            <p className="text-sm font-medium text-ink-muted" title="Solo tú lo ves. Para compartirlo, créalo dentro de un evento.">
+              🔒 Privado · solo tú lo ves
+            </p>
+          )}
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <h1 className="min-w-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">
               {board.title} · {ideas.length} {ideas.length === 1 ? "idea" : "ideas"}
@@ -291,6 +316,7 @@ export function BoardView({ boardId }: { boardId: string }) {
               <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
                 <RemixButton
                   boardId={board.id}
+                  eventId={board.event_id}
                   sourceName={board.display_name}
                   own={isOwner}
                   autoOpen
@@ -629,6 +655,7 @@ export function BoardView({ boardId }: { boardId: string }) {
                 {ideas.length > 0 && (
                   <RemixButton
                     boardId={board.id}
+                    eventId={board.event_id}
                     sourceName={board.display_name}
                     own={false}
                     label="⧉ Usar de base"
@@ -637,7 +664,7 @@ export function BoardView({ boardId }: { boardId: string }) {
                   />
                 )}
                 <Link
-                  href="/"
+                  href={event ? createInEventPath(event.slug) : "/crear"}
                   className="inline-flex h-11 items-center rounded-pill bg-chip px-5 font-semibold"
                 >
                   Desde cero
